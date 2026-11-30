@@ -264,7 +264,14 @@ td.item .flag.info { color: #8fbcf0; border-color: rgba(106,167,232,.5); }
 .views button .n { font-size: 11px; padding: 1px 7px; border-radius: 999px; background: rgba(236,106,92,.16); color: var(--red); font-variant-numeric: tabular-nums; }
 .views button[aria-selected="true"] { background: var(--gold); color: #1b1503; }
 .views button[aria-selected="true"] .n { background: rgba(27,21,3,.15); color: #1b1503; }
-body.v-mr .pv, body.v-tr .pv { display: none !important; }
+body.v-mr .pv, body.v-tr .pv, body.v-rs .pv { display: none !important; }
+body:not(.v-rs) .rsv { display: none !important; }
+#rsTable td.c { line-height: 1.15; }
+#rsTable td.c .q { display: block; }
+#rsTable td.c .p { display: block; font-size: .82em; color: var(--red); font-weight: 600; }
+#rsTable td.c .p.ok { color: #7fdcb6; font-weight: 500; }
+#rsTable td.pq { color: var(--red); font-weight: 600; }
+#rsTable td.mq { color: var(--gold-2); font-weight: 700; }
 body:not(.v-mr) .mv { display: none !important; }
 body:not(.v-tr) .tv { display: none !important; }
 /* Daily Trend */
@@ -295,20 +302,20 @@ body:not(.v-tr) .tv { display: none !important; }
 .zoom button:hover { background: var(--panel-2); }
 .zoom button.fit { width: auto; padding: 0 12px; font-size: 12px; color: var(--gold-2); }
 .zoom span { min-width: 44px; text-align: center; font-size: 12px; font-weight: 700; color: var(--muted); font-variant-numeric: tabular-nums; }
-#trTable th.pdy, #trTable td.pdy { border-right: 1px solid var(--line-2); }
-#trTable td.pdy0 { color: #9cc3f2; font-weight: 600; }
-#trTable td.ih { color: #c9b8f0; font-weight: 600; }
+:is(#trTable,#rsTable) th.pdy, :is(#trTable,#rsTable) td.pdy { border-right: 1px solid var(--line-2); }
+:is(#trTable,#rsTable) td.pdy0 { color: #9cc3f2; font-weight: 600; }
+:is(#trTable,#rsTable) td.ih { color: #c9b8f0; font-weight: 600; }
 .daypill { align-self: end; border: 0; background: var(--gold); color: #1b1503; padding: 8px 14px; border-radius: 999px; font: 700 12.5px var(--body); cursor: pointer; }
 @media (max-width: 1100px) { .kpis.trk { grid-template-columns: repeat(3, 1fr); } }
 @media (max-width: 760px) { .kpis.trk { grid-template-columns: repeat(2, 1fr); } }
-#trTable th.dc { cursor: pointer; min-width: 64px; }
-#trTable th.dc:hover { color: var(--gold-2); }
-#trTable th.dc span { white-space: nowrap; }
-#trTable td.z { color: var(--line-2); }
-#trTable td.item, #trTable th.first { position: sticky; left: 0; z-index: 1; background: var(--panel); min-width: 15rem; max-width: 30rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-#trTable th.first { z-index: 3; background: var(--panel-2); }
-#trTable tr.total td.item { background: var(--panel-2); }
-#trTable td.tot, #trTable th.tot { font-weight: 700; color: var(--gold-2); }
+:is(#trTable,#rsTable) th.dc { cursor: pointer; min-width: 64px; }
+:is(#trTable,#rsTable) th.dc:hover { color: var(--gold-2); }
+:is(#trTable,#rsTable) th.dc span { white-space: nowrap; }
+:is(#trTable,#rsTable) td.z { color: var(--line-2); }
+:is(#trTable,#rsTable) td.item, :is(#trTable,#rsTable) th.first { position: sticky; left: 0; z-index: 1; background: var(--panel); min-width: 15rem; max-width: 30rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+:is(#trTable,#rsTable) th.first { z-index: 3; background: var(--panel-2); }
+:is(#trTable,#rsTable) tr.total td.item { background: var(--panel-2); }
+:is(#trTable,#rsTable) td.tot, :is(#trTable,#rsTable) th.tot { font-weight: 700; color: var(--gold-2); }
 .kpis.mrk { grid-template-columns: 1.2fr 1fr 1fr 1fr 1.1fr; }
 @media (max-width: 1100px) { .kpis.mrk { grid-template-columns: repeat(3, 1fr); } }
 @media (max-width: 760px) { .kpis.mrk { grid-template-columns: repeat(2, 1fr); } }
@@ -357,6 +364,7 @@ td .tag.bad { background: rgba(236,106,92,.14); color: var(--red); } td .tag.ex 
   <nav class="views" role="tablist" aria-label="Dashboard view">
     <button type="button" role="tab" data-v="trend" aria-selected="true">Daily Trend</button>
     <button type="button" role="tab" data-v="mr" aria-selected="false">MR pendency <span class="n" id="mrTabN"></span></button>
+    <button type="button" role="tab" data-v="raised" aria-selected="false">MR Raised</button>
     <button type="button" role="tab" data-v="proj" aria-selected="false">Projection vs RPC</button>
   </nav>
 
@@ -507,6 +515,48 @@ td .tag.bad { background: rgba(236,106,92,.14); color: var(--red); } td .tag.ex 
     <div class="card">
       <div class="scroll"><table id="trTable"><thead id="trHead"></thead><tbody id="trBody"></tbody></table></div>
       <div class="foot" id="trFoot"></div>
+    </div>
+  </section>
+
+  <section class="sec rsv" style="margin-top:4px">
+    <div class="tools" style="position:static">
+      <div class="tf"><label>Show in cells</label>
+        <div class="seg" id="rsShow" role="group" aria-label="Show in cells">
+          <button type="button" data-s="both" aria-pressed="true">MR qty + pending</button>
+          <button type="button" data-s="qty" aria-pressed="false">MR qty</button>
+          <button type="button" data-s="pend" aria-pressed="false">Pending</button>
+        </div>
+      </div>
+      <div class="tf"><label>Sort items</label>
+        <div class="seg" id="rsSort" role="group" aria-label="Sort items">
+          <button type="button" data-s="qty" aria-pressed="true">MR qty · high → low</button>
+          <button type="button" data-s="pend" aria-pressed="false">Pending · high → low</button>
+        </div>
+      </div>
+      <div class="tf" style="flex:0 1 170px;min-width:0"><label for="rsSearch">Search item</label><input id="rsSearch" type="search" placeholder="Chia, mango, flax…" autocomplete="off" style="width:100%;min-width:0;box-sizing:border-box"></div>
+      <button type="button" class="daypill" id="rsDayPill" hidden title="Back to all dates"></button>
+      <div class="tf"><label>Zoom</label>
+        <div class="zoom" role="group" aria-label="Table zoom">
+          <button type="button" id="rsZoomOut" aria-label="Zoom out">−</button><span id="rsZoomV">100%</span><button type="button" id="rsZoomIn" aria-label="Zoom in">+</button>
+          <button type="button" id="rsZoomFit" class="fit" title="Fit all dates on screen">Fit</button>
+        </div>
+      </div>
+      <button type="button" class="btn" id="rsReset" style="margin-left:auto;padding:9px 14px" title="Latest month, all groups, all dates">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2.5 8a5.5 5.5 0 1 0 1.6-3.9M2.5 2.5v3h3"/></svg>Reset</button>
+    </div>
+    <div class="grpchips" id="rsMonths" role="group" aria-label="MR month"></div>
+    <div class="grpchips" id="rsGroups" role="group" aria-label="Item group"></div>
+    <div class="trstats" id="rsStats"></div>
+  </section>
+
+  <section class="sec rsv" id="rsSec">
+    <div class="sec-h">
+      <div><div class="idx" id="rsIdx">MR raised · Item × MR date</div><h2 id="rsH">MRs raised by date</h2></div>
+      <p id="rsNote">All quantities in kg · Each cell: MR qty raised that day, pending qty below in red · Only dates with an MR are shown · Click a date to see that day’s MRs</p>
+    </div>
+    <div class="card">
+      <div class="scroll"><table id="rsTable"><thead id="rsHead"></thead><tbody id="rsBody"></tbody></table></div>
+      <div class="foot" id="rsFoot"></div>
     </div>
   </section>
 
@@ -699,7 +749,7 @@ td .tag.bad { background: rgba(236,106,92,.14); color: var(--red); } td .tag.ex 
     sort: { key: 'sent', dir: -1 },
     open: null, live: false, names: {},
     view: 'proj', mr: null, mrMonth: 'All', mrGroup: 'All', mrQ: '', mrShow: 'pending', mrSort: 'pend:-1', mrOpen: null, mrAll: false,
-    trDay: null, trWh: 'All', trGroup: 'All', trQ: '', trSort: 'tot',
+    trDay: null, trWh: 'All', trGroup: 'All', trQ: '', trSort: 'tot', rsMonth: null, rsGroup: 'All', rsQ: '', rsShow: 'both', rsSort: 'qty', rsDay: null, rsZoom: 1,
   };
 
   /* ---------------- model ---------------- */
@@ -812,6 +862,7 @@ td .tag.bad { background: rgba(236,106,92,.14); color: var(--red); } td .tag.ex 
     if (S.open != null) renderDrawer();
     renderMR();
     renderTrend();
+    renderRaised();
   }
 
   const tm = d => new Date(d).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
@@ -1167,14 +1218,98 @@ td .tag.bad { background: rgba(236,106,92,.14); color: var(--red); } td .tag.ex 
     try { XLSX.writeFile(wb, name); toast('Excel downloaded: ' + name); } catch (err) { toast('Could not create the Excel file: ' + err.message); }
   }
 
+  /* ---------------- MR raised (item × MR date) ---------------- */
+  function renderRaised() {
+    const R = ((S.mr && S.mr.rows) || []).filter(r => r[4] || r[8]);
+    const mq = new Map(); R.forEach(r => { const k = r[8] || r[4].slice(0, 7); mq.set(k, (mq.get(k) || 0) + r[3]); });
+    const months = [...mq.keys()].sort().reverse();
+    if (S.rsMonth == null || (S.rsMonth !== 'All' && !mq.has(S.rsMonth))) S.rsMonth = months[0] || 'All';
+    $('#rsMonths').replaceChildren(...['All', ...months].map(m => { const b = el('button'); b.type = 'button'; b.dataset.m = m; b.setAttribute('aria-pressed', String(S.rsMonth === m));
+      b.append(m === 'All' ? 'All months' : fmt.monthLabel(m), el('span', 'n', fmt.kg(m === 'All' ? R.reduce((a, r) => a + r[3], 0) : mq.get(m)))); return b; }));
+    const inM = R.filter(r => S.rsMonth === 'All' || (r[8] || r[4].slice(0, 7)) === S.rsMonth);
+    const gq = new Map(); inM.forEach(r => gq.set(r[0], (gq.get(r[0]) || 0) + r[3]));
+    const groups = [...gq.keys()].sort((a, b) => gq.get(b) - gq.get(a));
+    if (S.rsGroup !== 'All' && !gq.has(S.rsGroup)) S.rsGroup = 'All';
+    $('#rsGroups').replaceChildren(...['All', ...groups].map(g => { const b = el('button'); b.type = 'button'; b.dataset.g = g; b.setAttribute('aria-pressed', String(S.rsGroup === g));
+      b.append(g === 'All' ? 'All groups' : g, el('span', 'n', fmt.kg(g === 'All' ? inM.reduce((a, r) => a + r[3], 0) : gq.get(g)))); return b; }));
+    const q = S.rsQ.trim().toLowerCase();
+    const sel = inM.filter(r => (S.rsGroup === 'All' || r[0] === S.rsGroup) && (!q || r[1].toLowerCase().includes(q) || r[0].toLowerCase().includes(q) || r[2].toLowerCase().includes(q)));
+    const dkey = r => r[4] || (r[8] + '-01');
+    const dq = new Map(), dp = new Map(); sel.forEach(r => { const d = dkey(r); dq.set(d, (dq.get(d) || 0) + r[3]); dp.set(d, (dp.get(d) || 0) + Math.max(r[7], 0)); });
+    const days = [...dq.keys()].sort().reverse();
+    if (S.rsDay && !dq.has(S.rsDay)) S.rsDay = null;
+    $$('#rsShow button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.s === S.rsShow)));
+    $$('#rsSort button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.s === S.rsSort)));
+    const view = S.rsDay ? sel.filter(r => dkey(r) === S.rsDay) : sel;
+    const tq = view.reduce((a, r) => a + r[3], 0), tp = view.reduce((a, r) => a + Math.max(r[7], 0), 0), nOpen = view.filter(r => r[7] > 0).length;
+    const st = (v, cls, label) => { const sp = el('span'); sp.append(el('b', cls, v), label); return sp; }; const sep = () => el('i', null, '|');
+    const pill = $('#rsDayPill'); pill.hidden = !S.rsDay; if (S.rsDay) pill.textContent = dayLbl(S.rsDay).w + ', ' + fmt.date(S.rsDay) + '   ✕  all dates';
+    $('#rsStats').replaceChildren(...(view.length ? [st(fmt.kg(tq), 'gd', 'kg MR qty raised'), sep(), st(fmt.int(new Set(view.map(r => r[2])).size), null, 'MRs'), sep(),
+      ...(S.rsDay ? [] : [st(fmt.int(days.length), null, 'MR dates'), sep()]), st(fmt.kg(tp), null, 'kg still pending'), sep(), st(fmt.int(nOpen), null, 'MR lines open'), sep(), st(fmt.int(new Set(view.map(r => r[1])).size), null, 'items')] : []));
+    const head = $('#rsHead'), body = $('#rsBody');
+    const th = (txt, cls) => { const h = el('th', cls); h.append(el('span', null, txt)); return h; };
+    if (!R.length) { head.replaceChildren(); body.replaceChildren(emptyRow(3, 'The “MR” sheet could not be read yet. Press Refresh.')); $('#rsFoot').textContent = ''; return; }
+    if (!view.length) { head.replaceChildren(); body.replaceChildren(emptyRow(3, 'No MRs for these filters.')); $('#rsFoot').textContent = ''; return; }
+    const by = new Map(); view.forEach(r => { if (!by.has(r[1])) by.set(r[1], { item: r[1], group: r[0], q: 0, p: 0, d: new Map(), rows: [] }); const o = by.get(r[1]); o.q += r[3]; o.p += Math.max(r[7], 0); o.rows.push(r);
+      const d = dkey(r); const c = o.d.get(d) || { q: 0, p: 0, n: [] }; c.q += r[3]; c.p += Math.max(r[7], 0); c.n.push(r[2]); o.d.set(d, c); });
+    const items = [...by.values()].sort((a, b) => (S.rsSort === 'pend' ? b.p - a.p || b.q - a.q : b.q - a.q || b.p - a.p) || a.item.localeCompare(b.item));
+    const cell = c => { if (!c) return el('td', 'n z', '·'); const td = el('td', 'n c'); td.title = c.n.join(', ');
+      if (S.rsShow !== 'pend') td.append(el('span', 'q', fmt.kg(c.q)));
+      if (S.rsShow === 'pend') td.append(el('span', c.p > 0 ? 'q' : 'q m', c.p > 0 ? fmt.kg(c.p) : '·'));
+      else if (S.rsShow === 'both') td.append(el('span', 'p' + (c.p > 0 ? '' : ' ok'), c.p > 0 ? fmt.kg(c.p) + ' pend' : '✓'));
+      if (S.rsShow === 'pend' && c.p > 0) td.classList.add('pq'); return td; };
+    if (!S.rsDay) {
+      $('#rsIdx').textContent = 'MR raised · Item × MR date'; $('#rsH').textContent = 'MRs raised by date';
+      const qh = th('MR qty' + (S.rsSort === 'qty' ? ' ↓' : ''), 'n tot dc'); qh.dataset.s = 'qty'; const ph = th('Pending' + (S.rsSort === 'pend' ? ' ↓' : ''), 'n pdy dc'); ph.dataset.s = 'pend';
+      const hr = el('tr'); hr.append(th('Item', 'first'), qh, ph);
+      days.forEach(d => { const h = th(dayLbl(d).d + (d.slice(0, 4) !== String(new Date().getFullYear()) ? ' ' + d.slice(2, 4) : ''), 'n dc'); h.dataset.d = d; h.title = dayLbl(d).w + ', ' + fmt.date(d) + ' · click to see this day’s MRs'; hr.append(h); });
+      head.replaceChildren(hr);
+      const trs = items.map(o => { const tr = el('tr'); const td = el('td', 'item', o.item); td.title = o.group; tr.append(td, el('td', 'n mq', fmt.kg(o.q)), el('td', 'n pdy' + (o.p > 0 ? ' pq' : ' m'), o.p > 0 ? fmt.kg(o.p) : '0'));
+        days.forEach(d => tr.append(cell(o.d.get(d)))); return tr; });
+      const tt = el('tr', 'total'); tt.append(el('td', 'item b', 'Total · ' + items.length + ' items'), el('td', 'n mq', fmt.kg(tq)), el('td', 'n pdy pq', fmt.kg(tp)));
+      days.forEach(d => tt.append(cell({ q: dq.get(d), p: dp.get(d), n: [] }))); body.replaceChildren(...trs, tt);
+    } else {
+      const L = dayLbl(S.rsDay); $('#rsIdx').textContent = 'MR raised · ' + L.w + ', ' + fmt.date(S.rsDay); $('#rsH').textContent = 'MRs raised on ' + L.d;
+      const hr = el('tr'); hr.append(th('Item', 'first'), th('Item group'), th('MR number'), th('MR qty', 'n tot'), th('Delivered', 'n'), th('Pending', 'n pdy'), th('Extra given', 'n'), th('Status')); head.replaceChildren(hr);
+      const rows = view.slice().sort((a, b) => (S.rsSort === 'pend' ? b[7] - a[7] || b[3] - a[3] : b[3] - a[3] || b[7] - a[7]) || a[1].localeCompare(b[1]));
+      const trs = rows.map(r => { const tr = el('tr'); const s = el('td'); s.append(el('span', 'tag ' + (r[7] > 0 ? 'bad' : r[6] > 0 ? 'ex' : 'ok'), r[7] > 0 ? (r[5] > 0 ? 'Part delivered' : 'Not delivered') : r[6] > 0 ? 'Extra given' : 'Delivered'));
+        tr.append(el('td', 'item', r[1]), el('td', 'm', r[0]), el('td', 'b', r[2]), el('td', 'n mq', fmt.kg(r[3])), el('td', 'n m', fmt.kg(r[5])), el('td', 'n pdy' + (r[7] > 0 ? ' pq' : ' m'), r[7] > 0 ? fmt.kg(r[7]) : '0'), el('td', 'n' + (r[6] > 0 ? ' mr-ex' : ' m'), r[6] > 0 ? fmt.kg(r[6]) : '–'), s); return tr; });
+      const tt = el('tr', 'total'); tt.append(el('td', 'item b', 'Total · ' + rows.length + ' MR lines'), el('td'), el('td'), el('td', 'n mq', fmt.kg(tq)), el('td', 'n', fmt.kg(view.reduce((a, r) => a + r[5], 0))), el('td', 'n pdy pq', fmt.kg(tp)), el('td', 'n', fmt.kg(view.reduce((a, r) => a + Math.max(r[6], 0), 0))), el('td'));
+      body.replaceChildren(...trs, tt);
+    }
+    if ($('#rsZoomV')) { $('#rsTable').style.zoom = S.rsDay ? 1 : (S.rsZoom || 1); }
+    $('#rsFoot').textContent = `${items.length} item${items.length === 1 ? '' : 's'} · ${S.rsDay ? fmt.date(S.rsDay) : days.length + ' MR dates'} · ${S.rsMonth === 'All' ? 'all months' : fmt.monthLabel(S.rsMonth)}${S.rsGroup !== 'All' ? ' · ' + S.rsGroup : ''}`;
+  }
+  function rsApplyZoom() { const z = S.rsZoom || 1; $('#rsTable').style.zoom = S.rsDay ? 1 : z; $('#rsZoomV').textContent = Math.round(z * 100) + '%'; $('#rsSec .scroll').style.maxHeight = Math.round(660 / Math.min(z, 1)) + 'px'; try { localStorage.setItem('rpc_rsZoom', String(z)); } catch (_) {} }
+  function rsStepZoom(dir) { const z = S.rsZoom || 1; let i = ZOOMS.findIndex(v => v >= z - 0.001); if (i < 0) i = ZOOMS.length - 1; if (ZOOMS[i] > z + 0.001 && dir < 0) i--; else i += dir; S.rsZoom = ZOOMS[Math.max(0, Math.min(ZOOMS.length - 1, i))]; rsApplyZoom(); }
+  function rsFitZoom() { const tb = $('#rsTable'), box = $('#rsSec .scroll'); tb.style.zoom = 1; S.rsZoom = Math.max(0.45, Math.min(1, Math.floor((box.clientWidth - 2) / tb.scrollWidth * 100) / 100)); rsApplyZoom(); }
+  function exportRaised() {
+    if (typeof XLSX === 'undefined') { toast('The Excel tool needs an internet connection. Check it and press Refresh.'); return; }
+    const q = S.rsQ.trim().toLowerCase(); const dkey = r => r[4] || (r[8] + '-01');
+    const sel = ((S.mr && S.mr.rows) || []).filter(r => (r[4] || r[8]) && (S.rsMonth === 'All' || (r[8] || r[4].slice(0, 7)) === S.rsMonth) && (S.rsGroup === 'All' || r[0] === S.rsGroup) && (!q || r[1].toLowerCase().includes(q)) && (!S.rsDay || dkey(r) === S.rsDay));
+    if (!sel.length) { toast('Nothing to download for these filters.'); return; }
+    const days = [...new Set(sel.map(dkey))].sort().reverse(); const R = Math.round;
+    const by = new Map(); sel.forEach(r => { if (!by.has(r[1])) by.set(r[1], { a: { 'Item': r[1], 'Item group': r[0], 'MR qty (kg)': 0, 'Pending (kg)': 0 }, b: { 'Item': r[1], 'Item group': r[0], 'Pending (kg)': 0 } }); const o = by.get(r[1]); const k = fmt.date(dkey(r));
+      o.a['MR qty (kg)'] += r[3]; o.a['Pending (kg)'] += Math.max(r[7], 0); o.b['Pending (kg)'] += Math.max(r[7], 0); o.a[k] = R((o.a[k] || 0) + r[3]); if (r[7] > 0) o.b[k] = R((o.b[k] || 0) + r[7]); });
+    const list = [...by.values()].sort((x, y) => y.a['MR qty (kg)'] - x.a['MR qty (kg)']); list.forEach(o => { o.a['MR qty (kg)'] = R(o.a['MR qty (kg)']); o.a['Pending (kg)'] = R(o.a['Pending (kg)']); o.b['Pending (kg)'] = R(o.b['Pending (kg)']); });
+    const wb = XLSX.utils.book_new(); const dh = days.map(fmt.date);
+    const w1 = XLSX.utils.json_to_sheet(list.map(o => o.a), { header: ['Item', 'Item group', 'MR qty (kg)', 'Pending (kg)', ...dh] }); w1['!cols'] = [{ wch: 60 }, { wch: 16 }, { wch: 12 }, { wch: 12 }, ...dh.map(() => ({ wch: 11 }))]; XLSX.utils.book_append_sheet(wb, w1, 'MR qty by date');
+    const w2 = XLSX.utils.json_to_sheet(list.map(o => o.b), { header: ['Item', 'Item group', 'Pending (kg)', ...dh] }); w2['!cols'] = [{ wch: 60 }, { wch: 16 }, { wch: 12 }, ...dh.map(() => ({ wch: 11 }))]; XLSX.utils.book_append_sheet(wb, w2, 'Pending by MR date');
+    const w3 = XLSX.utils.json_to_sheet(sel.slice().sort((a, b) => dkey(b).localeCompare(dkey(a)) || a[1].localeCompare(b[1])).map(r => ({ 'MR date': dkey(r), 'Item': r[1], 'Item group': r[0], 'MR number': r[2], 'MR qty (kg)': R(r[3]), 'Delivered (kg)': R(r[5]), 'Pending (kg)': R(r[7]), 'Extra given (kg)': R(r[6]) })));
+    w3['!cols'] = [11, 60, 16, 18, 12, 13, 12, 14].map(w => ({ wch: w })); XLSX.utils.book_append_sheet(wb, w3, 'MR lines');
+    const name = `MR_Raised${S.rsDay ? '_' + S.rsDay : S.rsMonth !== 'All' ? '_' + S.rsMonth : ''}${S.rsGroup !== 'All' ? '_' + S.rsGroup.replace(/\W+/g, '_') : ''}.xlsx`;
+    try { XLSX.writeFile(wb, name); toast('Excel downloaded: ' + name); } catch (err) { toast('Could not create the Excel file: ' + err.message); }
+  }
+
   function setView(v) {
-    S.view = v === 'mr' || v === 'trend' ? v : 'proj';
+    S.view = ['mr', 'trend', 'raised'].includes(v) ? v : 'proj';
     document.body.classList.toggle('v-mr', S.view === 'mr');
     document.body.classList.toggle('v-tr', S.view === 'trend');
-    $('#pageTitle').innerHTML = S.view === 'mr' ? 'MR <em>pendency</em>' : S.view === 'trend' ? 'Daily <em>trend</em>' : 'Projection vs <em>sent to RPC</em>';
-    document.title = S.view === 'mr' ? 'MR Pendency · RPC Tracker' : S.view === 'trend' ? 'Daily Trend · RPC Tracker' : 'RPC Projection Tracker';
+    document.body.classList.toggle('v-rs', S.view === 'raised');
+    $('#pageTitle').innerHTML = { mr: 'MR <em>pendency</em>', trend: 'Daily <em>trend</em>', raised: 'MR <em>raised</em>' }[S.view] || 'Projection vs <em>sent to RPC</em>';
+    document.title = ({ mr: 'MR Pendency', trend: 'Daily Trend', raised: 'MR Raised' }[S.view] || 'RPC Projection Tracker') + (S.view === 'proj' ? '' : ' · RPC Tracker');
     $$('.views button').forEach(b => b.setAttribute('aria-selected', String(b.dataset.v === S.view)));
-    try { history.replaceState(null, '', S.view === 'mr' ? '#mr' : S.view === 'proj' ? '#proj' : location.pathname + location.search); } catch (_) {}
+    try { history.replaceState(null, '', S.view === 'mr' ? '#mr' : S.view === 'proj' ? '#proj' : S.view === 'raised' ? '#raised' : location.pathname + location.search); } catch (_) {}
   }
 
   /* ---------------- drawer ---------------- */
@@ -1475,6 +1610,7 @@ td .tag.bad { background: rgba(236,106,92,.14); color: var(--red); } td .tag.ex 
   $('#btnExport').addEventListener('click', async () => {
     if (S.view === 'mr') { exportMR(); return; }
     if (S.view === 'trend') { exportTrend(); return; }
+    if (S.view === 'raised') { exportRaised(); return; }
     const doc = currentDoc(); if (!doc) return;
     if (typeof XLSX === 'undefined') { toast('The Excel tool needs an internet connection. Check it and press Refresh.'); return; }
     const items = build(doc).filter(i => S.group === 'All' || i.group === S.group);
@@ -1853,7 +1989,18 @@ td .tag.bad { background: rgba(236,106,92,.14); color: var(--red); } td .tag.ex 
   $('#mdAll').addEventListener('change', e => { S.mrAll = e.target.checked; renderMrDrawer(); });
   $('#scrim').addEventListener('click', closeMrDrawer);
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && S.mrOpen != null) closeMrDrawer(); });
-  setView(location.hash === '#mr' ? 'mr' : location.hash === '#proj' ? 'proj' : 'trend');
+  setView({ '#mr': 'mr', '#proj': 'proj', '#raised': 'raised' }[location.hash] || 'trend');
+  $('#rsMonths').addEventListener('click', e => { const b = e.target.closest('button[data-m]'); if (b) { S.rsMonth = b.dataset.m; S.rsDay = null; renderRaised(); } });
+  $('#rsGroups').addEventListener('click', e => { const b = e.target.closest('button[data-g]'); if (b) { S.rsGroup = b.dataset.g; renderRaised(); } });
+  $('#rsShow').addEventListener('click', e => { const b = e.target.closest('button[data-s]'); if (b) { S.rsShow = b.dataset.s; renderRaised(); } });
+  $('#rsSort').addEventListener('click', e => { const b = e.target.closest('button[data-s]'); if (b) { S.rsSort = b.dataset.s; renderRaised(); } });
+  $('#rsSearch').addEventListener('input', e => { S.rsQ = e.target.value; renderRaised(); });
+  $('#rsDayPill').addEventListener('click', () => { S.rsDay = null; renderRaised(); });
+  $('#rsHead').addEventListener('click', e => { const s = e.target.closest('th[data-s]'); if (s) { S.rsSort = s.dataset.s; renderRaised(); return; } const h = e.target.closest('th[data-d]'); if (h) { S.rsDay = h.dataset.d; renderRaised(); } });
+  $('#rsReset').addEventListener('click', () => { S.rsMonth = null; S.rsGroup = 'All'; S.rsQ = ''; S.rsShow = 'both'; S.rsSort = 'qty'; S.rsDay = null; $('#rsSearch').value = ''; renderRaised(); });
+  $('#rsZoomIn').addEventListener('click', () => rsStepZoom(1)); $('#rsZoomOut').addEventListener('click', () => rsStepZoom(-1)); $('#rsZoomFit').addEventListener('click', rsFitZoom);
+  try { S.rsZoom = +localStorage.getItem('rpc_rsZoom') || 1; } catch (_) { S.rsZoom = 1; }
+  rsApplyZoom();
   $('#trGroups').addEventListener('click', e => { const b = e.target.closest('button[data-g]'); if (b) { S.trGroup = b.dataset.g; renderTrend(); } });
   $('#trDayPill').addEventListener('click', () => { S.trDay = null; renderTrend(); });
   $('#trZoomIn').addEventListener('click', () => stepZoom(1));
