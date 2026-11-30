@@ -271,6 +271,7 @@ body:not(.v-rs) .rsv { display: none !important; }
 #rsTable td.c .p { display: block; font-size: .82em; color: var(--red); font-weight: 600; }
 #rsTable td.c .p.ok { color: #7fdcb6; font-weight: 500; }
 #rsTable td.pq { color: var(--red); font-weight: 600; }
+#rsTable th.lb, #rsTable td.lb { border-left: 1px solid var(--line-2); }
 #rsTable td.mq { color: var(--gold-2); font-weight: 700; }
 body:not(.v-mr) .mv { display: none !important; }
 body:not(.v-tr) .tv { display: none !important; }
@@ -552,7 +553,7 @@ td .tag.bad { background: rgba(236,106,92,.14); color: var(--red); } td .tag.ex 
   <section class="sec rsv" id="rsSec">
     <div class="sec-h">
       <div><div class="idx" id="rsIdx">MR raised · Item × MR date</div><h2 id="rsH">MRs raised by date</h2></div>
-      <p id="rsNote">All quantities in kg · MRs from Sep 2026 onwards · Each cell: MR qty raised that day, pending qty below in red · Only dates with an MR are shown · Click a date to see that day’s MRs</p>
+      <p id="rsNote">All quantities in kg · MRs from Sep 2026 onwards · Each cell: MR qty raised that day, pending qty in red below it · Totals on the right · Only dates with an MR are shown · Click a date to see that day’s MRs</p>
     </div>
     <div class="card">
       <div class="scroll"><table id="rsTable"><thead id="rsHead"></thead><tbody id="rsBody"></tbody></table></div>
@@ -1238,7 +1239,7 @@ td .tag.bad { background: rgba(236,106,92,.14); color: var(--red); } td .tag.ex 
     const sel = inM.filter(r => (S.rsGroup === 'All' || r[0] === S.rsGroup) && (!q || r[1].toLowerCase().includes(q) || r[0].toLowerCase().includes(q) || r[2].toLowerCase().includes(q)));
     const dkey = r => r[4] || (r[8] + '-01');
     const dq = new Map(), dp = new Map(); sel.forEach(r => { const d = dkey(r); dq.set(d, (dq.get(d) || 0) + r[3]); dp.set(d, (dp.get(d) || 0) + Math.max(r[7], 0)); });
-    const days = [...dq.keys()].sort().reverse();
+    const days = [...dq.keys()].sort();
     if (S.rsDay && !dq.has(S.rsDay)) S.rsDay = null;
     $$('#rsShow button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.s === S.rsShow)));
     $$('#rsSort button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.s === S.rsSort)));
@@ -1258,18 +1259,19 @@ td .tag.bad { background: rgba(236,106,92,.14); color: var(--red); } td .tag.ex 
     const cell = c => { if (!c) return el('td', 'n z', '·'); const td = el('td', 'n c'); td.title = c.n.join(', ');
       if (S.rsShow !== 'pend') td.append(el('span', 'q', fmt.kg(c.q)));
       if (S.rsShow === 'pend') td.append(el('span', c.p > 0 ? 'q' : 'q m', c.p > 0 ? fmt.kg(c.p) : '·'));
-      else if (S.rsShow === 'both') td.append(el('span', 'p' + (c.p > 0 ? '' : ' ok'), c.p > 0 ? fmt.kg(c.p) + ' pend' : '✓'));
+      else if (S.rsShow === 'both') td.append(el('span', 'p' + (c.p > 0 ? '' : ' ok'), c.p > 0 ? fmt.kg(c.p) : '✓'));
       if (S.rsShow === 'pend' && c.p > 0) td.classList.add('pq'); return td; };
     if (!S.rsDay) {
       $('#rsIdx').textContent = 'MR raised · Item × MR date'; $('#rsH').textContent = 'MRs raised by date';
-      const qh = th('MR qty' + (S.rsSort === 'qty' ? ' ↓' : ''), 'n tot dc'); qh.dataset.s = 'qty'; const ph = th('Pending' + (S.rsSort === 'pend' ? ' ↓' : ''), 'n pdy dc'); ph.dataset.s = 'pend';
-      const hr = el('tr'); hr.append(th('Item', 'first'), qh, ph);
+      const qh = th('MR qty' + (S.rsSort === 'qty' ? ' ↓' : ''), 'n tot dc'); qh.dataset.s = 'qty'; const ph = th('Pending' + (S.rsSort === 'pend' ? ' ↓' : ''), 'n dc'); ph.dataset.s = 'pend';
+      const hr = el('tr'); hr.append(th('Item', 'first'));
       days.forEach(d => { const h = th(dayLbl(d).d + (d.slice(0, 4) !== String(new Date().getFullYear()) ? ' ' + d.slice(2, 4) : ''), 'n dc'); h.dataset.d = d; h.title = dayLbl(d).w + ', ' + fmt.date(d) + ' · click to see this day’s MRs'; hr.append(h); });
+      qh.classList.add('lb'); hr.append(qh, ph);
       head.replaceChildren(hr);
-      const trs = items.map(o => { const tr = el('tr'); const td = el('td', 'item', o.item); td.title = o.group; tr.append(td, el('td', 'n mq', fmt.kg(o.q)), el('td', 'n pdy' + (o.p > 0 ? ' pq' : ' m'), o.p > 0 ? fmt.kg(o.p) : '0'));
-        days.forEach(d => tr.append(cell(o.d.get(d)))); return tr; });
-      const tt = el('tr', 'total'); tt.append(el('td', 'item b', 'Total · ' + items.length + ' items'), el('td', 'n mq', fmt.kg(tq)), el('td', 'n pdy pq', fmt.kg(tp)));
-      days.forEach(d => tt.append(cell({ q: dq.get(d), p: dp.get(d), n: [] }))); body.replaceChildren(...trs, tt);
+      const trs = items.map(o => { const tr = el('tr'); const td = el('td', 'item', o.item); td.title = o.group; tr.append(td);
+        days.forEach(d => tr.append(cell(o.d.get(d)))); tr.append(el('td', 'n mq lb', fmt.kg(o.q)), el('td', 'n' + (o.p > 0 ? ' pq' : ' m'), o.p > 0 ? fmt.kg(o.p) : '0')); return tr; });
+      const tt = el('tr', 'total'); tt.append(el('td', 'item b', 'Total · ' + items.length + ' items'));
+      days.forEach(d => tt.append(cell({ q: dq.get(d), p: dp.get(d), n: [] }))); tt.append(el('td', 'n mq lb', fmt.kg(tq)), el('td', 'n pq', fmt.kg(tp))); body.replaceChildren(...trs, tt);
     } else {
       const L = dayLbl(S.rsDay); $('#rsIdx').textContent = 'MR raised · ' + L.w + ', ' + fmt.date(S.rsDay); $('#rsH').textContent = 'MRs raised on ' + L.d;
       const hr = el('tr'); hr.append(th('Item', 'first'), th('Item group'), th('MR number'), th('MR qty', 'n tot'), th('Delivered', 'n'), th('Pending', 'n pdy'), th('Extra given', 'n'), th('Status')); head.replaceChildren(hr);
@@ -1290,13 +1292,13 @@ td .tag.bad { background: rgba(236,106,92,.14); color: var(--red); } td .tag.ex 
     const q = S.rsQ.trim().toLowerCase(); const dkey = r => r[4] || (r[8] + '-01');
     const sel = ((S.mr && S.mr.rows) || []).filter(r => (r[4] || r[8]) && rsMonthOf(r) >= RS_FROM && (S.rsMonth === 'All' || (r[8] || r[4].slice(0, 7)) === S.rsMonth) && (S.rsGroup === 'All' || r[0] === S.rsGroup) && (!q || r[1].toLowerCase().includes(q)) && (!S.rsDay || dkey(r) === S.rsDay));
     if (!sel.length) { toast('Nothing to download for these filters.'); return; }
-    const days = [...new Set(sel.map(dkey))].sort().reverse(); const R = Math.round;
+    const days = [...new Set(sel.map(dkey))].sort(); const R = Math.round;
     const by = new Map(); sel.forEach(r => { if (!by.has(r[1])) by.set(r[1], { a: { 'Item': r[1], 'Item group': r[0], 'MR qty (kg)': 0, 'Pending (kg)': 0 }, b: { 'Item': r[1], 'Item group': r[0], 'Pending (kg)': 0 } }); const o = by.get(r[1]); const k = fmt.date(dkey(r));
       o.a['MR qty (kg)'] += r[3]; o.a['Pending (kg)'] += Math.max(r[7], 0); o.b['Pending (kg)'] += Math.max(r[7], 0); o.a[k] = R((o.a[k] || 0) + r[3]); if (r[7] > 0) o.b[k] = R((o.b[k] || 0) + r[7]); });
     const list = [...by.values()].sort((x, y) => y.a['MR qty (kg)'] - x.a['MR qty (kg)']); list.forEach(o => { o.a['MR qty (kg)'] = R(o.a['MR qty (kg)']); o.a['Pending (kg)'] = R(o.a['Pending (kg)']); o.b['Pending (kg)'] = R(o.b['Pending (kg)']); });
     const wb = XLSX.utils.book_new(); const dh = days.map(fmt.date);
-    const w1 = XLSX.utils.json_to_sheet(list.map(o => o.a), { header: ['Item', 'Item group', 'MR qty (kg)', 'Pending (kg)', ...dh] }); w1['!cols'] = [{ wch: 60 }, { wch: 16 }, { wch: 12 }, { wch: 12 }, ...dh.map(() => ({ wch: 11 }))]; XLSX.utils.book_append_sheet(wb, w1, 'MR qty by date');
-    const w2 = XLSX.utils.json_to_sheet(list.map(o => o.b), { header: ['Item', 'Item group', 'Pending (kg)', ...dh] }); w2['!cols'] = [{ wch: 60 }, { wch: 16 }, { wch: 12 }, ...dh.map(() => ({ wch: 11 }))]; XLSX.utils.book_append_sheet(wb, w2, 'Pending by MR date');
+    const w1 = XLSX.utils.json_to_sheet(list.map(o => o.a), { header: ['Item', 'Item group', ...dh, 'MR qty (kg)', 'Pending (kg)'] }); w1['!cols'] = [{ wch: 60 }, { wch: 16 }, ...dh.map(() => ({ wch: 11 })), { wch: 12 }, { wch: 12 }]; XLSX.utils.book_append_sheet(wb, w1, 'MR qty by date');
+    const w2 = XLSX.utils.json_to_sheet(list.map(o => o.b), { header: ['Item', 'Item group', ...dh, 'Pending (kg)'] }); w2['!cols'] = [{ wch: 60 }, { wch: 16 }, ...dh.map(() => ({ wch: 11 })), { wch: 12 }]; XLSX.utils.book_append_sheet(wb, w2, 'Pending by MR date');
     const w3 = XLSX.utils.json_to_sheet(sel.slice().sort((a, b) => dkey(b).localeCompare(dkey(a)) || a[1].localeCompare(b[1])).map(r => ({ 'MR date': dkey(r), 'Item': r[1], 'Item group': r[0], 'MR number': r[2], 'MR qty (kg)': R(r[3]), 'Delivered (kg)': R(r[5]), 'Pending (kg)': R(r[7]), 'Extra given (kg)': R(r[6]) })));
     w3['!cols'] = [11, 60, 16, 18, 12, 13, 12, 14].map(w => ({ wch: w })); XLSX.utils.book_append_sheet(wb, w3, 'MR lines');
     const name = `MR_Raised${S.rsDay ? '_' + S.rsDay : S.rsMonth !== 'All' ? '_' + S.rsMonth : ''}${S.rsGroup !== 'All' ? '_' + S.rsGroup.replace(/\W+/g, '_') : ''}.xlsx`;
