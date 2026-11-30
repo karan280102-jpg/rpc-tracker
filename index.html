@@ -47,6 +47,17 @@ button, input, select { font: inherit; color: inherit; }
 .btn.gold:hover { filter: brightness(1.06); }
 .btn svg { width: 15px; height: 15px; }
 .btn[hidden] { display: none; }
+.share { position: relative; }
+.smenu { position: absolute; right: 0; top: calc(100% + 8px); z-index: 60; min-width: 250px; padding: 6px; border-radius: 14px; background: var(--panel-2); border: 1px solid var(--line-2); box-shadow: 0 18px 40px rgba(0,0,0,.45); display: grid; gap: 2px; }
+.smenu[hidden] { display: none; }
+.smenu button { display: grid; gap: 1px; text-align: left; padding: 9px 12px; border: 0; border-radius: 10px; background: transparent; color: var(--text); cursor: pointer; font: inherit; }
+.smenu button:hover, .smenu button:focus-visible { background: var(--panel); outline: none; }
+.smenu b { font-size: 13.5px; } .smenu span { font-size: 11.5px; color: var(--muted); }
+.smenu button[hidden] { display: none; }
+body.cap .scroll { max-height: none !important; overflow: visible !important; }
+body.cap .tools { position: static !important; backdrop-filter: none !important; }
+body.cap .actions, body.cap .daypill + .x { visibility: hidden; }
+body.cap * { animation: none !important; transition: none !important; }
 
 /* filters */
 .filters { display: grid; grid-template-columns: repeat(12, 1fr); gap: 10px; padding: 10px 12px; background: linear-gradient(180deg, var(--panel), rgba(12,25,21,.6)); border: 1px solid var(--line); border-radius: var(--r); }
@@ -357,6 +368,16 @@ td .tag.bad { background: rgba(236,106,92,.14); color: var(--red); } td .tag.ex 
         <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9M13.5 2.5v3h-3"/></svg>Refresh</button>
       <button class="btn" id="btnExport" type="button" hidden>
         <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M8 2v8m0 0 3-3m-3 3L5 7M2.5 11v2.5h11V11"/></svg>Download Excel</button>
+      <div class="share" id="shareWrap">
+        <button class="btn gold" id="btnShare" type="button" aria-haspopup="menu" aria-expanded="false" title="Share this view as a PDF or image">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="3.5" r="1.8"/><circle cx="4" cy="8" r="1.8"/><circle cx="12" cy="12.5" r="1.8"/><path d="m5.6 7.1 4.8-2.6M5.6 8.9l4.8 2.6"/></svg>Share</button>
+        <div class="smenu" id="shareMenu" role="menu" hidden>
+          <button type="button" role="menuitem" data-a="pdf"><b>Download PDF</b><span>Same colours, full table</span></button>
+          <button type="button" role="menuitem" data-a="png"><b>Download image</b><span>PNG screenshot of this view</span></button>
+          <button type="button" role="menuitem" data-a="copy"><b>Copy image</b><span>Paste into WhatsApp, Teams or email</span></button>
+          <button type="button" role="menuitem" data-a="share" id="shareNative" hidden><b>Share…</b><span>Send the PDF with your device’s share menu</span></button>
+        </div>
+      </div>
       <button class="btn gold" id="btnUpload" type="button" hidden>
         <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M8 13V5m0 0L5 8m3-3 3 3M2.5 3h11"/></svg>Update data</button>
     </div>
@@ -364,7 +385,6 @@ td .tag.bad { background: rgba(236,106,92,.14); color: var(--red); } td .tag.ex 
 
   <nav class="views" role="tablist" aria-label="Dashboard view">
     <button type="button" role="tab" data-v="trend" aria-selected="true">Daily Trend</button>
-    <button type="button" role="tab" data-v="mr" aria-selected="false">MR pendency <span class="n" id="mrTabN"></span></button>
     <button type="button" role="tab" data-v="raised" aria-selected="false">MR Raised</button>
     <button type="button" role="tab" data-v="proj" aria-selected="false">Projection vs RPC</button>
   </nav>
@@ -1059,7 +1079,7 @@ td .tag.bad { background: rgba(236,106,92,.14); color: var(--red); } td .tag.ex 
     const sel = mrRowsSel(), items = mrItems(sel);
     const open = sel.filter(r => r[7] > 0), ex = sel.filter(r => r[6] > 0);
     const allItemsOpen = mrItems(R).filter(i => i.pend > 0).length;
-    $('#mrTabN').textContent = R.length ? fmt.int(allItemsOpen) : '';
+    const tabN = $('#mrTabN'); if (tabN) tabN.textContent = R.length ? fmt.int(allItemsOpen) : '';
     const setM = (k, v) => $$(`[data-m="${k}"]`).forEach(n => n.textContent = v);
     const oldest = open.reduce((a, r) => { const d = r[4] || (r[8] ? r[8] + '-01' : null); return d && (!a || d < a.d) ? { d, no: r[2], item: r[1] } : a; }, null);
     setM('pend', fmt.kg(open.reduce((a, r) => a + r[7], 0))); setM('mrs', fmt.int(open.length));
@@ -1308,8 +1328,69 @@ td .tag.bad { background: rgba(236,106,92,.14); color: var(--red); } td .tag.ex 
     try { XLSX.writeFile(wb, name); toast('Excel downloaded: ' + name); } catch (err) { toast('Could not create the Excel file: ' + err.message); }
   }
 
+  /* ---------------- share: PDF / image ---------------- */
+  const loadJs = (local, cdn, test) => new Promise((res, rej) => {
+    if (test()) return res();
+    const add = (src, next) => { const s = document.createElement('script'); s.src = src; s.onload = () => test() ? res() : next(); s.onerror = next; document.head.append(s); };
+    add(local, () => add(cdn, () => rej(new Error('could not load the screenshot tool (check internet)'))));
+  });
+  const capLibs = () => Promise.all([
+    loadJs('html-to-image.js', 'https://cdn.jsdelivr.net/npm/html-to-image@1.11.11/dist/html-to-image.js', () => !!window.htmlToImage),
+    loadJs('jspdf.umd.min.js', 'https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js', () => !!(window.jspdf && window.jspdf.jsPDF))]);
+  const viewName = () => ({ trend: 'Daily_Trend', raised: 'MR_Raised', proj: 'Projection_vs_RPC' }[S.view] || 'RPC');
+  const shareName = ext => `RPC_${viewName()}_${new Date().toISOString().slice(0, 10)}.${ext}`;
+  async function captureView() {
+    await capLibs();
+    const el = $('.wrap'); const prevW = el.style.width, prevMax = el.style.maxWidth;
+    document.body.classList.add('cap'); closeDrawer(); closeMrDrawer();
+    try {
+      await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+      let W = el.scrollWidth; $$('.wrap table').forEach(tb => { if (tb.offsetParent) W = Math.max(W, tb.getBoundingClientRect().width + 80); });
+      el.style.maxWidth = 'none'; el.style.width = Math.ceil(W) + 'px';
+      await new Promise(r => requestAnimationFrame(r));
+      const w = el.scrollWidth, h = el.scrollHeight;
+      const pr = Math.max(0.6, Math.min(2, 16000 / w, 16000 / h, Math.sqrt(2.4e8 / (w * h))));
+      const canvas = await htmlToImage.toCanvas(el, { pixelRatio: pr, width: w, height: h, backgroundColor: '#06100d', cacheBust: true,
+        filter: n => !(n.classList && (n.classList.contains('smenu') || n.classList.contains('toast'))) });
+      return canvas;
+    } finally { el.style.width = prevW; el.style.maxWidth = prevMax; document.body.classList.remove('cap'); }
+  }
+  function canvasToPdf(canvas) {
+    const { jsPDF } = window.jspdf; const W = 842, H = Math.round(W * canvas.height / canvas.width);
+    let pdf;
+    if (H <= 14000) { pdf = new jsPDF({ orientation: W > H ? 'landscape' : 'portrait', unit: 'pt', format: [W, H], compress: true }); pdf.addImage(canvas.toDataURL('image/jpeg', 0.93), 'JPEG', 0, 0, W, H); }
+    else {   // very long views: A4-landscape pages, same colours
+      const PH = 595, slice = Math.floor(canvas.width * PH / W); pdf = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'a4', compress: true });
+      for (let y = 0, i = 0; y < canvas.height; y += slice, i++) { const c = document.createElement('canvas'); c.width = canvas.width; c.height = Math.min(slice, canvas.height - y);
+        const g = c.getContext('2d'); g.fillStyle = '#06100d'; g.fillRect(0, 0, c.width, c.height); g.drawImage(canvas, 0, y, c.width, c.height, 0, 0, c.width, c.height);
+        if (i) pdf.addPage(); pdf.setFillColor(6, 16, 13); pdf.rect(0, 0, W, PH, 'F'); pdf.addImage(c.toDataURL('image/jpeg', 0.93), 'JPEG', 0, 0, W, c.height * W / c.width); }
+    }
+    pdf.setProperties({ title: 'RPC Tracker · ' + viewName().replace(/_/g, ' '), creator: 'Farmley RPC Projection Tracker' });
+    return pdf.output('blob');
+  }
+  const saveBlob = (blob, name) => { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.append(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000); };
+  const toBlob = canvas => new Promise(r => canvas.toBlob(r, 'image/png'));
+  async function doShare(action) {
+    $('#shareMenu').hidden = true; $('#btnShare').setAttribute('aria-expanded', 'false');
+    const btn = $('#btnShare'); btn.disabled = true; toast(action === 'pdf' || action === 'share' ? 'Preparing the PDF…' : 'Taking the screenshot…');
+    try {
+      const canvas = await captureView();
+      if (action === 'png') { saveBlob(await toBlob(canvas), shareName('png')); toast('Image downloaded: ' + shareName('png')); }
+      else if (action === 'copy') {
+        if (!navigator.clipboard || !window.ClipboardItem) throw new Error('this browser cannot copy images. Use Download image instead');
+        await navigator.clipboard.write([new ClipboardItem({ 'image/png': toBlob(canvas) })]); toast('Screenshot copied. Paste it into WhatsApp, Teams or email.');
+      } else {
+        const blob = canvasToPdf(canvas);
+        if (action === 'share') { const file = new File([blob], shareName('pdf'), { type: 'application/pdf' }); await navigator.share({ files: [file], title: 'RPC Tracker · ' + viewName().replace(/_/g, ' ') }); toast('Shared.'); }
+        else { saveBlob(blob, shareName('pdf')); toast('PDF downloaded: ' + shareName('pdf')); }
+      }
+    } catch (err) { if (err && err.name === 'AbortError') toast('Share cancelled.'); else toast('Could not create it: ' + (err && err.message || err)); }
+    finally { btn.disabled = false; }
+  }
+
   function setView(v) {
-    S.view = ['mr', 'trend', 'raised'].includes(v) ? v : 'proj';
+    if (v === 'mr') v = 'raised';   // MR pendency tab removed; MR Raised covers it
+    S.view = ['trend', 'raised'].includes(v) ? v : 'proj';
     document.body.classList.toggle('v-mr', S.view === 'mr');
     document.body.classList.toggle('v-tr', S.view === 'trend');
     document.body.classList.toggle('v-rs', S.view === 'raised');
@@ -1996,7 +2077,12 @@ td .tag.bad { background: rgba(236,106,92,.14); color: var(--red); } td .tag.ex 
   $('#mdAll').addEventListener('change', e => { S.mrAll = e.target.checked; renderMrDrawer(); });
   $('#scrim').addEventListener('click', closeMrDrawer);
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && S.mrOpen != null) closeMrDrawer(); });
-  setView({ '#mr': 'mr', '#proj': 'proj', '#raised': 'raised' }[location.hash] || 'trend');
+  setView({ '#mr': 'raised', '#proj': 'proj', '#raised': 'raised' }[location.hash] || 'trend');
+  try { $('#shareNative').hidden = !(navigator.canShare && navigator.canShare({ files: [new File(['x'], 'x.pdf', { type: 'application/pdf' })] })); } catch (_) {}
+  $('#btnShare').addEventListener('click', e => { e.stopPropagation(); const m = $('#shareMenu'); m.hidden = !m.hidden; $('#btnShare').setAttribute('aria-expanded', String(!m.hidden)); });
+  $('#shareMenu').addEventListener('click', e => { const b = e.target.closest('button[data-a]'); if (b) doShare(b.dataset.a); });
+  document.addEventListener('click', e => { if (!e.target.closest('#shareWrap')) { $('#shareMenu').hidden = true; $('#btnShare').setAttribute('aria-expanded', 'false'); } });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') $('#shareMenu').hidden = true; });
   $('#rsMonths').addEventListener('click', e => { const b = e.target.closest('button[data-m]'); if (b) { S.rsMonth = b.dataset.m; S.rsDay = null; renderRaised(); } });
   $('#rsGroups').addEventListener('click', e => { const b = e.target.closest('button[data-g]'); if (b) { S.rsGroup = b.dataset.g; renderRaised(); } });
   $('#rsShow').addEventListener('click', e => { const b = e.target.closest('button[data-s]'); if (b) { S.rsShow = b.dataset.s; renderRaised(); } });
