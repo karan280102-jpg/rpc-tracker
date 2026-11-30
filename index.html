@@ -552,7 +552,7 @@ td .tag.bad { background: rgba(236,106,92,.14); color: var(--red); } td .tag.ex 
   <section class="sec rsv" id="rsSec">
     <div class="sec-h">
       <div><div class="idx" id="rsIdx">MR raised · Item × MR date</div><h2 id="rsH">MRs raised by date</h2></div>
-      <p id="rsNote">All quantities in kg · Each cell: MR qty raised that day, pending qty below in red · Only dates with an MR are shown · Click a date to see that day’s MRs</p>
+      <p id="rsNote">All quantities in kg · MRs from Sep 2026 onwards · Each cell: MR qty raised that day, pending qty below in red · Only dates with an MR are shown · Click a date to see that day’s MRs</p>
     </div>
     <div class="card">
       <div class="scroll"><table id="rsTable"><thead id="rsHead"></thead><tbody id="rsBody"></tbody></table></div>
@@ -1219,13 +1219,15 @@ td .tag.bad { background: rgba(236,106,92,.14); color: var(--red); } td .tag.ex 
   }
 
   /* ---------------- MR raised (item × MR date) ---------------- */
+  const RS_FROM = '2026-09';   // MR Raised: only MRs from September 2026 onwards
+  const rsMonthOf = r => r[8] || (r[4] ? r[4].slice(0, 7) : '');
   function renderRaised() {
-    const R = ((S.mr && S.mr.rows) || []).filter(r => r[4] || r[8]);
+    const R = ((S.mr && S.mr.rows) || []).filter(r => (r[4] || r[8]) && rsMonthOf(r) >= RS_FROM);
     const mq = new Map(); R.forEach(r => { const k = r[8] || r[4].slice(0, 7); mq.set(k, (mq.get(k) || 0) + r[3]); });
     const months = [...mq.keys()].sort().reverse();
     if (S.rsMonth == null || (S.rsMonth !== 'All' && !mq.has(S.rsMonth))) S.rsMonth = months[0] || 'All';
     $('#rsMonths').replaceChildren(...['All', ...months].map(m => { const b = el('button'); b.type = 'button'; b.dataset.m = m; b.setAttribute('aria-pressed', String(S.rsMonth === m));
-      b.append(m === 'All' ? 'All months' : fmt.monthLabel(m), el('span', 'n', fmt.kg(m === 'All' ? R.reduce((a, r) => a + r[3], 0) : mq.get(m)))); return b; }));
+      b.append(m === 'All' ? 'Sep 2026 onwards' : fmt.monthLabel(m), el('span', 'n', fmt.kg(m === 'All' ? R.reduce((a, r) => a + r[3], 0) : mq.get(m)))); return b; }));
     const inM = R.filter(r => S.rsMonth === 'All' || (r[8] || r[4].slice(0, 7)) === S.rsMonth);
     const gq = new Map(); inM.forEach(r => gq.set(r[0], (gq.get(r[0]) || 0) + r[3]));
     const groups = [...gq.keys()].sort((a, b) => gq.get(b) - gq.get(a));
@@ -1286,7 +1288,7 @@ td .tag.bad { background: rgba(236,106,92,.14); color: var(--red); } td .tag.ex 
   function exportRaised() {
     if (typeof XLSX === 'undefined') { toast('The Excel tool needs an internet connection. Check it and press Refresh.'); return; }
     const q = S.rsQ.trim().toLowerCase(); const dkey = r => r[4] || (r[8] + '-01');
-    const sel = ((S.mr && S.mr.rows) || []).filter(r => (r[4] || r[8]) && (S.rsMonth === 'All' || (r[8] || r[4].slice(0, 7)) === S.rsMonth) && (S.rsGroup === 'All' || r[0] === S.rsGroup) && (!q || r[1].toLowerCase().includes(q)) && (!S.rsDay || dkey(r) === S.rsDay));
+    const sel = ((S.mr && S.mr.rows) || []).filter(r => (r[4] || r[8]) && rsMonthOf(r) >= RS_FROM && (S.rsMonth === 'All' || (r[8] || r[4].slice(0, 7)) === S.rsMonth) && (S.rsGroup === 'All' || r[0] === S.rsGroup) && (!q || r[1].toLowerCase().includes(q)) && (!S.rsDay || dkey(r) === S.rsDay));
     if (!sel.length) { toast('Nothing to download for these filters.'); return; }
     const days = [...new Set(sel.map(dkey))].sort().reverse(); const R = Math.round;
     const by = new Map(); sel.forEach(r => { if (!by.has(r[1])) by.set(r[1], { a: { 'Item': r[1], 'Item group': r[0], 'MR qty (kg)': 0, 'Pending (kg)': 0 }, b: { 'Item': r[1], 'Item group': r[0], 'Pending (kg)': 0 } }); const o = by.get(r[1]); const k = fmt.date(dkey(r));
