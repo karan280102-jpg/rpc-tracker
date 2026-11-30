@@ -553,7 +553,7 @@ td .tag.bad { background: rgba(236,106,92,.14); color: var(--red); } td .tag.ex 
   <section class="sec rsv" id="rsSec">
     <div class="sec-h">
       <div><div class="idx" id="rsIdx">MR raised · Item × MR date</div><h2 id="rsH">MRs raised by date</h2></div>
-      <p id="rsNote">All quantities in kg · MRs from Sep 2026 onwards · Each cell: MR qty raised that day, pending qty in red below it · Totals on the right · Only dates with an MR are shown · Click a date to see that day’s MRs</p>
+      <p id="rsNote">All quantities in kg · MRs from Aug 2026 onwards · Each cell: MR qty raised that day, pending qty in red below it · Totals on the right · Only dates with an MR are shown · Click a date for that day’s MRs, or an item for all its MR numbers</p>
     </div>
     <div class="card">
       <div class="scroll"><table id="rsTable"><thead id="rsHead"></thead><tbody id="rsBody"></tbody></table></div>
@@ -1092,12 +1092,15 @@ td .tag.bad { background: rgba(236,106,92,.14); color: var(--red); } td .tag.ex 
     $('#mrFoot').textContent = `${rows.length} item${rows.length === 1 ? '' : 's'} · ${S.mrMonth === 'All' ? 'all months' : fmt.monthLabel(S.mrMonth)}${S.mrGroup !== 'All' ? ' · ' + S.mrGroup : ''}`;
     if (S.mrOpen != null) renderMrDrawer();
   }
-  function openMrDrawer(item) { S.mrOpen = item; renderMrDrawer(); $('#mrDrawer').classList.add('on'); $('#scrim').classList.add('on'); $('#mrDrawer').setAttribute('aria-hidden', 'false'); $$('#mrBody tr').forEach(r => r.classList.toggle('sel', r.dataset.item === item)); setTimeout(() => $('#mdClose').focus(), 50); }
+  const rsRowsSel = () => ((S.mr && S.mr.rows) || []).filter(r => (r[4] || r[8]) && rsMonthOf(r) >= RS_FROM && (S.rsMonth === 'All' || S.rsMonth == null || rsMonthOf(r) === S.rsMonth));
+  function openMrDrawer(item, src) { S.mrSrc = src || 'mr'; S.mrOpen = item; renderMrDrawer(); $('#mrDrawer').classList.add('on'); $('#scrim').classList.add('on'); $('#mrDrawer').setAttribute('aria-hidden', 'false'); $$('#mrBody tr').forEach(r => r.classList.toggle('sel', r.dataset.item === item)); setTimeout(() => $('#mdClose').focus(), 50); }
   function closeMrDrawer() { S.mrOpen = null; $('#mrDrawer').classList.remove('on'); $('#scrim').classList.remove('on'); $('#mrDrawer').setAttribute('aria-hidden', 'true'); $$('#mrBody tr.sel').forEach(r => r.classList.remove('sel')); }
   function renderMrDrawer() {
-    const it = mrItems(mrRowsSel()).find(i => i.item === S.mrOpen);
+    const fromRs = S.mrSrc === 'raised';
+    const it = mrItems(fromRs ? rsRowsSel() : mrRowsSel()).find(i => i.item === S.mrOpen);
     if (!it) { closeMrDrawer(); return; }
-    $('#mdGroup').textContent = it.group + ' · ' + (S.mrMonth === 'All' ? 'All months' : fmt.monthLabel(S.mrMonth));
+    const mo = fromRs ? (S.rsMonth === 'All' || S.rsMonth == null ? 'Aug 2026 onwards' : fmt.monthLabel(S.rsMonth)) : (S.mrMonth === 'All' ? 'All months' : fmt.monthLabel(S.mrMonth));
+    $('#mdGroup').textContent = it.group + ' · ' + mo;
     $('#mdTitle').textContent = it.item;
     const fact = (l, v, c) => { const d = el('div'); d.append(el('span', null, l), el('b', c || null, v)); return d; };
     const tq = it.rows.reduce((a, r) => a + r[3], 0), td = it.rows.reduce((a, r) => a + r[5], 0);
@@ -1220,7 +1223,7 @@ td .tag.bad { background: rgba(236,106,92,.14); color: var(--red); } td .tag.ex 
   }
 
   /* ---------------- MR raised (item × MR date) ---------------- */
-  const RS_FROM = '2026-09';   // MR Raised: only MRs from September 2026 onwards
+  const RS_FROM = '2026-08';   // MR Raised: only MRs from August 2026 onwards
   const rsMonthOf = r => r[8] || (r[4] ? r[4].slice(0, 7) : '');
   function renderRaised() {
     const R = ((S.mr && S.mr.rows) || []).filter(r => (r[4] || r[8]) && rsMonthOf(r) >= RS_FROM);
@@ -1228,7 +1231,7 @@ td .tag.bad { background: rgba(236,106,92,.14); color: var(--red); } td .tag.ex 
     const months = [...mq.keys()].sort().reverse();
     if (S.rsMonth == null || (S.rsMonth !== 'All' && !mq.has(S.rsMonth))) S.rsMonth = months[0] || 'All';
     $('#rsMonths').replaceChildren(...['All', ...months].map(m => { const b = el('button'); b.type = 'button'; b.dataset.m = m; b.setAttribute('aria-pressed', String(S.rsMonth === m));
-      b.append(m === 'All' ? 'Sep 2026 onwards' : fmt.monthLabel(m), el('span', 'n', fmt.kg(m === 'All' ? R.reduce((a, r) => a + r[3], 0) : mq.get(m)))); return b; }));
+      b.append(m === 'All' ? 'Aug 2026 onwards' : fmt.monthLabel(m), el('span', 'n', fmt.kg(m === 'All' ? R.reduce((a, r) => a + r[3], 0) : mq.get(m)))); return b; }));
     const inM = R.filter(r => S.rsMonth === 'All' || (r[8] || r[4].slice(0, 7)) === S.rsMonth);
     const gq = new Map(); inM.forEach(r => gq.set(r[0], (gq.get(r[0]) || 0) + r[3]));
     const groups = [...gq.keys()].sort((a, b) => gq.get(b) - gq.get(a));
@@ -1268,7 +1271,7 @@ td .tag.bad { background: rgba(236,106,92,.14); color: var(--red); } td .tag.ex 
       days.forEach(d => { const h = th(dayLbl(d).d + (d.slice(0, 4) !== String(new Date().getFullYear()) ? ' ' + d.slice(2, 4) : ''), 'n dc'); h.dataset.d = d; h.title = dayLbl(d).w + ', ' + fmt.date(d) + ' · click to see this day’s MRs'; hr.append(h); });
       qh.classList.add('lb'); hr.append(qh, ph);
       head.replaceChildren(hr);
-      const trs = items.map(o => { const tr = el('tr'); const td = el('td', 'item', o.item); td.title = o.group; tr.append(td);
+      const trs = items.map(o => { const tr = el('tr', 'click'); tr.dataset.item = o.item; tr.tabIndex = 0; const td = el('td', 'item', o.item); td.title = o.group + ' · click to see every MR'; tr.append(td);
         days.forEach(d => tr.append(cell(o.d.get(d)))); tr.append(el('td', 'n mq lb', fmt.kg(o.q)), el('td', 'n' + (o.p > 0 ? ' pq' : ' m'), o.p > 0 ? fmt.kg(o.p) : '0')); return tr; });
       const tt = el('tr', 'total'); tt.append(el('td', 'item b', 'Total · ' + items.length + ' items'));
       days.forEach(d => tt.append(cell({ q: dq.get(d), p: dp.get(d), n: [] }))); tt.append(el('td', 'n mq lb', fmt.kg(tq)), el('td', 'n pq', fmt.kg(tp))); body.replaceChildren(...trs, tt);
@@ -1276,7 +1279,7 @@ td .tag.bad { background: rgba(236,106,92,.14); color: var(--red); } td .tag.ex 
       const L = dayLbl(S.rsDay); $('#rsIdx').textContent = 'MR raised · ' + L.w + ', ' + fmt.date(S.rsDay); $('#rsH').textContent = 'MRs raised on ' + L.d;
       const hr = el('tr'); hr.append(th('Item', 'first'), th('Item group'), th('MR number'), th('MR qty', 'n tot'), th('Delivered', 'n'), th('Pending', 'n pdy'), th('Extra given', 'n'), th('Status')); head.replaceChildren(hr);
       const rows = view.slice().sort((a, b) => (S.rsSort === 'pend' ? b[7] - a[7] || b[3] - a[3] : b[3] - a[3] || b[7] - a[7]) || a[1].localeCompare(b[1]));
-      const trs = rows.map(r => { const tr = el('tr'); const s = el('td'); s.append(el('span', 'tag ' + (r[7] > 0 ? 'bad' : r[6] > 0 ? 'ex' : 'ok'), r[7] > 0 ? (r[5] > 0 ? 'Part delivered' : 'Not delivered') : r[6] > 0 ? 'Extra given' : 'Delivered'));
+      const trs = rows.map(r => { const tr = el('tr', 'click'); tr.dataset.item = r[1]; tr.tabIndex = 0; const s = el('td'); s.append(el('span', 'tag ' + (r[7] > 0 ? 'bad' : r[6] > 0 ? 'ex' : 'ok'), r[7] > 0 ? (r[5] > 0 ? 'Part delivered' : 'Not delivered') : r[6] > 0 ? 'Extra given' : 'Delivered'));
         tr.append(el('td', 'item', r[1]), el('td', 'm', r[0]), el('td', 'b', r[2]), el('td', 'n mq', fmt.kg(r[3])), el('td', 'n m', fmt.kg(r[5])), el('td', 'n pdy' + (r[7] > 0 ? ' pq' : ' m'), r[7] > 0 ? fmt.kg(r[7]) : '0'), el('td', 'n' + (r[6] > 0 ? ' mr-ex' : ' m'), r[6] > 0 ? fmt.kg(r[6]) : '–'), s); return tr; });
       const tt = el('tr', 'total'); tt.append(el('td', 'item b', 'Total · ' + rows.length + ' MR lines'), el('td'), el('td'), el('td', 'n mq', fmt.kg(tq)), el('td', 'n', fmt.kg(view.reduce((a, r) => a + r[5], 0))), el('td', 'n pdy pq', fmt.kg(tp)), el('td', 'n', fmt.kg(view.reduce((a, r) => a + Math.max(r[6], 0), 0))), el('td'));
       body.replaceChildren(...trs, tt);
@@ -2000,6 +2003,9 @@ td .tag.bad { background: rgba(236,106,92,.14); color: var(--red); } td .tag.ex 
   $('#rsSort').addEventListener('click', e => { const b = e.target.closest('button[data-s]'); if (b) { S.rsSort = b.dataset.s; renderRaised(); } });
   $('#rsSearch').addEventListener('input', e => { S.rsQ = e.target.value; renderRaised(); });
   $('#rsDayPill').addEventListener('click', () => { S.rsDay = null; renderRaised(); });
+  const rsPick = e => { const tr = e.target.closest('#rsBody tr[data-item]'); if (tr) openMrDrawer(tr.dataset.item, 'raised'); };
+  $('#rsBody').addEventListener('click', rsPick);
+  $('#rsBody').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); rsPick(e); } });
   $('#rsHead').addEventListener('click', e => { const s = e.target.closest('th[data-s]'); if (s) { S.rsSort = s.dataset.s; renderRaised(); return; } const h = e.target.closest('th[data-d]'); if (h) { S.rsDay = h.dataset.d; renderRaised(); } });
   $('#rsReset').addEventListener('click', () => { S.rsMonth = null; S.rsGroup = 'All'; S.rsQ = ''; S.rsShow = 'both'; S.rsSort = 'qty'; S.rsDay = null; $('#rsSearch').value = ''; renderRaised(); });
   $('#rsZoomIn').addEventListener('click', () => rsStepZoom(1)); $('#rsZoomOut').addEventListener('click', () => rsStepZoom(-1)); $('#rsZoomFit').addEventListener('click', rsFitZoom);
