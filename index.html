@@ -281,6 +281,8 @@ body:not(.v-rs) .rsv { display: none !important; }
 #rsTable td.c .q { display: block; }
 #rsTable td.c .p { display: block; font-size: .82em; color: var(--red); font-weight: 600; }
 #rsTable td.c .p.ok { color: #7fdcb6; font-weight: 500; }
+#trTable tr.zrow td.item { color: var(--muted); }
+#trTable tr.zrow td.tot { color: var(--red); }
 #rsTable td.pq { color: var(--red); font-weight: 600; }
 #rsTable th.lb, #rsTable td.lb { border-left: 1px solid var(--line-2); }
 #rsTable td.mq { color: var(--gold-2); font-weight: 700; }
@@ -1157,7 +1159,10 @@ td .tag.bad { background: rgba(236,106,92,.14); color: var(--red); } td .tag.ex 
     $('#trWh').replaceChildren(...['All', ...whs].map(w => { const b = el('button'); b.type = 'button'; b.dataset.w = w; b.setAttribute('aria-pressed', String(S.trWh === w)); b.append(w === 'All' ? 'All' : w, el('span', 'n', fmt.kg(wq(w)))); return b; }));
     const inWh = all.filter(r => S.trWh === 'All' || r.wh === S.trWh);
     const gq = new Map(); inWh.forEach(r => gq.set(r.group, (gq.get(r.group) || 0) + r.qty));
-    const groups = [...gq.keys()].sort((a, b) => gq.get(b) - gq.get(a));
+    // projection items with nothing sent yet still belong in the list (All warehouses)
+    const zeroP = (doc && S.trWh === 'All') ? (doc.projection || []).filter(p => !p[8] && !all.some(r => r.item === p[0])) : [];
+    zeroP.forEach(p => { const g = p[1] || 'Other'; if (!gq.has(g)) gq.set(g, 0); });
+    const groups = [...gq.keys()].sort((a, b) => gq.get(b) - gq.get(a) || a.localeCompare(b));
     if (S.trGroup !== 'All' && !groups.includes(S.trGroup)) S.trGroup = 'All';
     $('#trGroups').replaceChildren(...['All', ...groups].map(g => { const b = el('button'); b.type = 'button'; b.dataset.g = g; b.setAttribute('aria-pressed', String(S.trGroup === g));
       b.append(g === 'All' ? 'All groups' : g, el('span', 'n', fmt.kg(g === 'All' ? inWh.reduce((a, r) => a + r.qty, 0) : gq.get(g)))); return b; }));
@@ -1182,10 +1187,12 @@ td .tag.bad { background: rgba(236,106,92,.14); color: var(--red); } td .tag.ex 
     // table
     const head = $('#trHead'), body = $('#trBody');
     const by = new Map(); view.forEach(r => { if (!by.has(r.item)) by.set(r.item, { item: r.item, group: r.group, pend: r.pend, ih: r.ih, tot: 0, d: new Map(), w: new Map(), n: 0 }); const o = by.get(r.item); o.tot += r.qty; o.n++; o.d.set(r.date, (o.d.get(r.date) || 0) + r.qty); o.w.set(r.wh, (o.w.get(r.wh) || 0) + r.qty); });
+    if (!S.trDay) zeroP.filter(p => (S.trGroup === 'All' || (p[1] || 'Other') === S.trGroup) && (!q || p[0].toLowerCase().includes(q) || String(p[1] || '').toLowerCase().includes(q)))
+      .forEach(p => { if (!by.has(p[0])) by.set(p[0], { item: p[0], group: p[1] || 'Other', pend: p[9] == null ? null : +p[9] || 0, ih: p[3] == null ? null : Math.max((+p[3] || 0) - (+p[5] || 0), 0), tot: 0, d: new Map(), w: new Map(), n: 0, zero: true }); });
     const items = [...by.values()].sort((a, b) => (S.trSort === 'pend' ? ((b.pend ?? -1) - (a.pend ?? -1)) || b.tot - a.tot : b.tot - a.tot || (b.pend ?? -1) - (a.pend ?? -1)) || a.item.localeCompare(b.item));
     $$('#trSort button').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.s === S.trSort)));
     const th = (txt, cls) => { const h = el('th', cls); h.append(el('span', null, txt)); return h; };
-    if (!doc || !sel.length) { head.replaceChildren(); body.replaceChildren(emptyRow(3, doc ? 'Nothing was sent to RPC for these filters.' : 'No data yet.')); $('#trFoot').textContent = ''; return; }
+    if (!doc || !items.length) { head.replaceChildren(); body.replaceChildren(emptyRow(3, doc ? 'Nothing was sent to RPC for these filters.' : 'No data yet.')); $('#trFoot').textContent = ''; return; }
     if (!S.trDay) {
       $('#trIdx').textContent = 'Daily trend · Item × day'; $('#trH').textContent = 'Quantity sent by day';
       $('#trNote').textContent = 'All quantities in kg · Only days with a dispatch are shown · Click a date heading to see only that day';
@@ -1195,7 +1202,7 @@ td .tag.bad { background: rgba(236,106,92,.14); color: var(--red); } td .tag.ex 
       hr.append(th('Item', 'first'), ts, ps, ih);
       days.forEach(d => { const h = th(dayLbl(d).d, 'n dc'); h.dataset.d = d; h.title = dayLbl(d).w + ', ' + fmt.date(d) + ' · click to see only this day'; hr.append(h); });
       head.replaceChildren(hr);
-      const trs = items.map(o => { const tr = el('tr'); const td = el('td', 'item', o.item); td.title = o.group; tr.append(td, el('td', 'n tot', fmt.kg(o.tot)), pc(o), ic(o));
+      const trs = items.map(o => { const tr = el('tr'); const td = el('td', 'item', o.item); td.title = o.group + (o.zero ? ' · nothing sent to RPC this month' : ''); if (o.zero) { tr.classList.add('zrow'); } tr.append(td, el('td', 'n tot', fmt.kg(o.tot)), pc(o), ic(o));
         days.forEach(d => { const v = o.d.get(d); tr.append(el('td', 'n' + (v ? '' : ' z'), v ? fmt.kg(v) : '·')); }); return tr; });
       const tt = el('tr', 'total'); tt.append(el('td', 'item b', 'Total · ' + items.length + ' items'), el('td', 'n tot', fmt.kg(tot)), el('td', 'n pdy0', fmt.kg(pendTot)), el('td', 'n ih pdy', fmt.kg(ihTot))); days.forEach(d => tt.append(el('td', 'n', fmt.kg(dayTot.get(d)))));
       body.replaceChildren(...trs, tt);
