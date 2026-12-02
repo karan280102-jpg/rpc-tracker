@@ -501,6 +501,23 @@ function toggleArr(k, val){
 }
 function toggleVendor(name){ toggleArr('vendor', name); }
 function anyFilter(){ return FILT.some(function(f){ return ARR_FIELDS[f.k] ? S.f[f.k].length > 0 : !!S.f[f.k]; }); }
+function defaultFilters(){
+  // The dashboard's normal working view: every vendor except Farmley itself,
+  // and only the two purchasing types (Raw Material / Biproduct), every time
+  // it's opened or filters are cleared. Computed fresh from ROWS (not from
+  // the current S.f / optionsFor), so a stale filter elsewhere never narrows
+  // what counts as "every vendor" or "every type" here.
+  var blank = {month: [], group: '', vendor: [], item: [], type: [], wh: ''};
+  if (!ROWS.length) return blank;
+  var vSeen = {}, vendor = [], tSeen = {}, types = [];
+  ROWS.forEach(function(r){
+    if (!vSeen[r.vendor]) { vSeen[r.vendor] = 1; if (r.vendor !== 'Farmley') vendor.push(r.vendor); }
+    if (!tSeen[r.type]) { tSeen[r.type] = 1; types.push(r.type); }
+  });
+  var wantTypes = ['Raw Material', 'Biproduct'];
+  var type = types.filter(function(t){ return wantTypes.indexOf(t) > -1; });
+  return {month: [], group: '', vendor: vendor, item: [], type: type, wh: ''};
+}
 
 /* ============================ AGGREGATION ============================ */
 function totals(rows){
@@ -623,7 +640,7 @@ function parseWorkbook(wb){
 function loadRaw(raw, src, keepFilters){
   ROWS = normalize(raw);
   SRC = src;
-  if (!keepFilters) { S.f = {month: [], group: '', vendor: [], item: [], type: [], wh: ''}; S.msOpen = false; S.msQuery = ''; }
+  if (!keepFilters) { S.f = defaultFilters(); S.msOpen = false; S.msQuery = ''; }
   renderBadge();
 }
 function renderBadge(){
@@ -695,7 +712,12 @@ function syncFromSheet(opts){
     .then(function(out){
       var res = csvToRows(out.text);
       if (!res.rows.length) throw new Error('No rows came back from the sheet');
-      loadRaw(res.rows, {name: 'Google Sheet (live)', at: out.at, uploaded: false, synced: true}, true);
+      /* On boot, let loadRaw apply the fresh default filters (vendor list
+         minus Farmley, type = Raw Material/Biproduct) against this live
+         data, even though the embedded copy already set them a moment
+         earlier — the live sheet's vendor list is the one that counts. A
+         manual Refresh click keeps whatever filters the person has set. */
+      loadRaw(res.rows, {name: 'Google Sheet (live)', at: out.at, uploaded: false, synced: true}, !opts.isBoot);
       S.report = res.report;
       SYNC.state = 'ok'; SYNC.at = out.at; SYNC.err = null;
       if (opts.isBoot) { render(false, true); } else { go(); toast(out.local ? 'Updated from the last synced copy' : 'Updated from the Google Sheet'); }
@@ -1109,7 +1131,7 @@ document.addEventListener('click', function(e){
     return;
   }
   if (t.closest('#btnFilters')) { S.fOpen = !S.fOpen; renderFilters(); return; }
-  if (t.closest('#btnClear')) { S.f = {month: [], group: '', vendor: [], item: [], type: [], wh: ''}; S.msOpen = false; go(); return; }
+  if (t.closest('#btnClear')) { S.f = defaultFilters(); S.msOpen = false; go(); return; }
   if (t.closest('#btnMore')) { S.txLimit += 200; fillLines(); return; }
   if (t.closest('#btnCsv')) { exportCsv(); return; }
   if (t.closest('#btnReset, [data-reset]')) { idbSet(null).then(function(){ loadRaw(EMBEDDED, {name: 'Embedded data', at: null, uploaded: false}); S.report = null; S.imp = {state: 'idle'}; S.txQ = ''; go(); toast('Original data restored'); }); return; }
