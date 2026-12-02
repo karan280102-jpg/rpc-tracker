@@ -502,20 +502,24 @@ function toggleArr(k, val){
 function toggleVendor(name){ toggleArr('vendor', name); }
 function anyFilter(){ return FILT.some(function(f){ return ARR_FIELDS[f.k] ? S.f[f.k].length > 0 : !!S.f[f.k]; }); }
 function defaultFilters(){
-  // The dashboard's normal working view: every vendor except Farmley itself,
-  // and only the two purchasing types (Raw Material / Biproduct), every time
-  // it's opened or filters are cleared. Computed fresh from ROWS (not from
-  // the current S.f / optionsFor), so a stale filter elsewhere never narrows
-  // what counts as "every vendor" or "every type" here.
+  // The dashboard's normal working view: Type = Raw Material + Biproduct,
+  // and every vendor except Farmley that actually has a row of those types
+  // (so the Vendor pill's selected count always matches what "Select all"
+  // in its own dropdown shows -- no vendor sits selected-but-not-listed).
+  // Computed fresh from ROWS every time, not from S.f/optionsFor, so a
+  // stale filter elsewhere never narrows what counts as "every vendor" or
+  // "every type" here.
   var blank = {month: [], group: '', vendor: [], item: [], type: [], wh: ''};
   if (!ROWS.length) return blank;
-  var vSeen = {}, vendor = [], tSeen = {}, types = [];
-  ROWS.forEach(function(r){
-    if (!vSeen[r.vendor]) { vSeen[r.vendor] = 1; if (r.vendor !== 'Farmley') vendor.push(r.vendor); }
-    if (!tSeen[r.type]) { tSeen[r.type] = 1; types.push(r.type); }
-  });
+  var tSeen = {}, types = [];
+  ROWS.forEach(function(r){ if (!tSeen[r.type]) { tSeen[r.type] = 1; types.push(r.type); } });
   var wantTypes = ['Raw Material', 'Biproduct'];
   var type = types.filter(function(t){ return wantTypes.indexOf(t) > -1; });
+  var typeOk = {}; type.forEach(function(t){ typeOk[t] = 1; });
+  var vSeen = {}, vendor = [];
+  ROWS.forEach(function(r){
+    if (typeOk[r.type] && r.vendor !== 'Farmley' && !vSeen[r.vendor]) { vSeen[r.vendor] = 1; vendor.push(r.vendor); }
+  });
   return {month: [], group: '', vendor: vendor, item: [], type: type, wh: ''};
 }
 
