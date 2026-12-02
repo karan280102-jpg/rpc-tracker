@@ -271,6 +271,17 @@ table.t{width:100%;border-collapse:separate;border-spacing:0;font-size:13px}
 .t td.two b{display:block;font-weight:700;overflow:hidden;text-overflow:ellipsis}
 .t td.two small{display:block;font-size:11.5px;color:var(--faint);overflow:hidden;text-overflow:ellipsis}
 
+/* ============ Print / PDF export ("Export PDF" on the lines table) ============ */
+html{-webkit-print-color-adjust:exact;print-color-adjust:exact;color-adjust:exact}
+#printArea{display:none}
+@media print{
+  body>*:not(#printArea){display:none!important}
+  #printArea{display:block!important;background:var(--bg);color:var(--text);padding:0;margin:0}
+  #printArea table.t{width:100%;border-collapse:collapse}
+  #printArea .t th,#printArea .t td{padding:8px 10px}
+  @page{margin:10mm}
+}
+
 /* ============ Matrix ============ */
 .mxw{overflow:auto;max-height:720px;border-radius:12px;border:1px solid var(--line)}
 table.mx{border-collapse:separate;border-spacing:0;font-size:12px;width:100%}
@@ -388,6 +399,7 @@ table.map{width:100%;border-collapse:collapse;font-size:13px}
   </div>
 </div>
 <input type="file" id="file" accept=".xlsx,.xls,.csv" hidden>
+<div id="printArea" aria-hidden="true"></div>
 <div id="toast" role="status"></div>
 
 <script>
@@ -457,7 +469,7 @@ var SHEET_ID = '1ekONhU3apPWrydYnMQmzBlc1Yh7UWbR1s7C8U-o0rj4';
 var SYNC = {state: 'idle', at: null, err: null};
 var S = {fOpen: false, tab: 'overview', f: {month: [], group: '', vendor: [], item: [], type: [], wh: ''},
          fAuto: {vendor: true, type: true}, msOpen: false, msQuery: '',
-         imp: {state: 'idle'}, report: null, mx: 'pl', mxZoom: 'fit', mxFit: 1, mxScroll: false, txQ: '', txSort: {k: 'pl', d: 1}, txLimit: 150};
+         imp: {state: 'idle'}, report: null, mx: 'pl', mxZoom: 'fit', mxFit: 1, mxScroll: false, txQ: '', txPL: 'all', txSort: {k: 'pl', d: 1}, txLimit: 150};
 var V = {mxG: [], mxV: []};
 var ARR_FIELDS = {vendor: 1, month: 1, type: 1, item: 1};
 var FILT = [
@@ -905,8 +917,13 @@ function mountMatrix(){
 
 /* ============================ VIEW: ALL LINES ============================ */
 function txRows(F){
-  var q = S.txQ.trim().toLowerCase(), k = S.txSort.k, d = S.txSort.d;
-  var list = F.filter(function(r){ return !q || (r.item + ' ' + r.group + ' ' + r.vendor + ' ' + r.wh + ' ' + r.type).toLowerCase().indexOf(q) > -1; });
+  var q = S.txQ.trim().toLowerCase(), k = S.txSort.k, d = S.txSort.d, pl = S.txPL;
+  var list = F.filter(function(r){
+    if (!(!q || (r.item + ' ' + r.group + ' ' + r.vendor + ' ' + r.wh + ' ' + r.type).toLowerCase().indexOf(q) > -1)) return false;
+    if (pl === 'profit') return r.pl > 0;
+    if (pl === 'loss') return r.pl < 0;
+    return true;
+  });
   list.sort(function(a, b){
     var x = a[k], y = b[k];
     if (typeof x === 'string') return -d * x.localeCompare(y);
@@ -916,9 +933,13 @@ function txRows(F){
 }
 function viewLines(F){
   function th(k, l, left){ return '<th class="' + (left ? 'l ' : '') + (S.txSort.k === k ? 'sorted' : '') + '" data-tsort="' + k + '">' + l + (S.txSort.k === k ? (S.txSort.d > 0 ? ' \u25BE' : ' \u25B4') : '') + '</th>'; }
-  return '<section class="panel"><div class="seg-row"><input class="search" id="txQ" type="search" placeholder="Search item, group, vendor or warehouse" value="' + esc(S.txQ) + '" aria-label="Search lines"><div style="display:flex;gap:12px;align-items:center"><span class="hint" id="txCount"></span><button class="ghost" id="btnCsv">Export CSV</button></div></div>' +
+  function plSeg(k, l){ return '<button type="button" class="seg' + (S.txPL === k ? ' on' : '') + '" data-txpl="' + k + '">' + l + '</button>'; }
+  return '<section class="panel"><div class="seg-row"><input class="search" id="txQ" type="search" placeholder="Search item, group, vendor or warehouse" value="' + esc(S.txQ) + '" aria-label="Search lines">' +
+    '<div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">' +
+    '<div class="segs" role="group" aria-label="Profit or loss">' + plSeg('all', 'All') + plSeg('profit', 'Profit') + plSeg('loss', 'Loss') + '</div>' +
+    '<span class="hint" id="txCount"></span><button class="ghost" id="btnCsv">Export CSV</button><button class="ghost" id="btnPdf">Export PDF</button></div></div>' +
     '<div class="subbar" id="txSub"></div>' +
-    '<div class="tw" style="max-height:680px;overflow:auto"><table class="t"><thead><tr>' + th('item', 'Item name', true) + th('group', 'Item group', true) + th('vendor', 'Vendor name', true) + th('wh', 'Warehouse', true) + th('type', 'Type', true) + th('qty', 'Qty (kg)') + th('rev', 'Revenue (\u20b9)') + th('cogs', 'COGS (\u20b9)') + th('pl', 'Net P/L') + th('mg', 'Margin') + '</tr></thead><tbody id="txBody"></tbody></table></div>' +
+    '<div class="tw" style="max-height:680px;overflow:auto"><table class="t"><thead><tr>' + th('item', 'Item name', true) + th('vendor', 'Vendor name', true) + th('qty', 'Qty (kg)') + th('pl', 'Net P/L') + '</tr></thead><tbody id="txBody"></tbody></table></div>' +
     '<button class="ghost more" id="btnMore" hidden>Show more lines</button></section>';
 }
 function subBar(list){
@@ -930,13 +951,13 @@ function subBar(list){
     '<div class="si"><b class="' + tone(t.pl) + '">' + curPL(t.pl) + '</b><span>Net P/L</span></div>' +
     '<div class="si"><b class="' + tone(t.pl) + '">' + pct(t.mg) + '</b><span>Margin</span></div>';
 }
+function lineRow(r){
+  return '<tr><td class="nm" style="max-width:260px" title="' + esc(r.item) + '">' + esc(r.short) + '</td><td class="l" style="max-width:200px;overflow:hidden;text-overflow:ellipsis" title="' + esc(r.vendor) + '">' + esc(r.vshort) + '</td><td>' + inr(r.qty) + '</td><td class="' + tone(r.pl) + '"><b>' + exact(r.pl) + '</b></td></tr>';
+}
 function fillLines(){
   var F = filtered(), list = txRows(F), shown = list.slice(0, S.txLimit);
   $('#txSub').innerHTML = subBar(list);
-  $('#txBody').innerHTML = shown.map(function(r){
-    var mg = r.rev ? r.pl / r.rev * 100 : NaN;
-    return '<tr><td class="nm" style="max-width:230px" title="' + esc(r.item) + '">' + esc(r.short) + '</td><td class="l">' + esc(r.group) + '</td><td class="l" style="max-width:170px;overflow:hidden;text-overflow:ellipsis" title="' + esc(r.vendor) + '">' + esc(r.vshort) + '</td><td class="l sub" style="max-width:190px;overflow:hidden;text-overflow:ellipsis" title="' + esc(r.wh) + '">' + esc(r.whs) + '</td><td class="l sub">' + esc(r.type) + '</td><td>' + inr(r.qty) + '</td><td>' + inr(r.rev) + '</td><td>' + inr(r.cogs) + '</td><td class="' + tone(r.pl) + '"><b>' + curPL(r.pl) + '</b></td><td class="' + tone(r.pl) + '">' + pct(mg) + '</td></tr>';
-  }).join('') || '<tr><td colspan="10" class="empty">No lines match.</td></tr>';
+  $('#txBody').innerHTML = shown.map(lineRow).join('') || '<tr><td colspan="4" class="empty">No lines match.</td></tr>';
   $('#txCount').textContent = 'Showing ' + shown.length + ' of ' + list.length + ' lines';
   $('#btnMore').hidden = shown.length >= list.length;
 }
@@ -946,6 +967,18 @@ function exportCsv(){
   var head = ['Item Name', 'Item Group', 'Vendor (Selling Party)', 'Qty (kg)', 'Grand Total', 'Actual COGS', 'Bulk P/L', 'Warehouse', 'Type'];
   var csv = '\ufeff' + [head.join(',')].concat(list.map(function(r){ return [r.item, r.group, r.vendor, r.qty, r.rev.toFixed(2), r.cogs.toFixed(2), r.pl.toFixed(2), r.wh, r.type].map(q).join(','); })).join('\n');
   saveFile('Farmley_PL_lines.csv', csv);
+}
+function exportPdf(){
+  var list = txRows(filtered());
+  var rows = list.map(lineRow).join('') || '<tr><td colspan="4" class="empty">No lines match.</td></tr>';
+  var area = $('#printArea');
+  area.innerHTML = '<table class="t"><thead><tr><th class="l">Item name</th><th class="l">Vendor name</th><th>Qty (kg)</th><th>Net P/L</th></tr></thead><tbody>' + rows + '</tbody></table>';
+  var oldTitle = document.title;
+  document.title = 'Farmley P&L lines';
+  setTimeout(function(){
+    window.print();
+    setTimeout(function(){ document.title = oldTitle; }, 300);
+  }, 60);
 }
 function saveFile(name, data, mime){
   var fallback = function(){
@@ -1151,9 +1184,11 @@ document.addEventListener('click', function(e){
     return;
   }
   if (t.closest('#btnFilters')) { S.fOpen = !S.fOpen; renderFilters(); return; }
-  if (t.closest('#btnClear')) { resetToDefaults(); S.msOpen = false; go(); return; }
+  if (t.closest('#btnClear')) { resetToDefaults(); S.msOpen = false; S.txPL = 'all'; go(); return; }
+  if ((el = t.closest('[data-txpl]'))) { S.txPL = el.dataset.txpl; S.txLimit = 150; go(); return; }
   if (t.closest('#btnMore')) { S.txLimit += 200; fillLines(); return; }
   if (t.closest('#btnCsv')) { exportCsv(); return; }
+  if (t.closest('#btnPdf')) { exportPdf(); return; }
   if (t.closest('#btnReset, [data-reset]')) { idbSet(null).then(function(){ loadRaw(EMBEDDED, {name: 'Embedded data', at: null, uploaded: false}); S.report = null; S.imp = {state: 'idle'}; S.txQ = ''; go(); toast('Original data restored'); }); return; }
   if (t.closest('#btnTheme')) { setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'); return; }
 });
