@@ -455,7 +455,8 @@ function normalize(raw){
 var ROWS = [], SRC = {name: 'Embedded data', at: null, uploaded: false, synced: false};
 var SHEET_ID = '1ekONhU3apPWrydYnMQmzBlc1Yh7UWbR1s7C8U-o0rj4';
 var SYNC = {state: 'idle', at: null, err: null};
-var S = {fOpen: false, tab: 'overview', f: {month: [], group: '', vendor: [], item: [], type: [], wh: ''}, msOpen: false, msQuery: '',
+var S = {fOpen: false, tab: 'overview', f: {month: [], group: '', vendor: [], item: [], type: [], wh: ''},
+         fAuto: {vendor: true, type: true}, msOpen: false, msQuery: '',
          imp: {state: 'idle'}, report: null, mx: 'pl', mxZoom: 'fit', mxFit: 1, mxScroll: false, txQ: '', txSort: {k: 'pl', d: 1}, txLimit: 150};
 var V = {mxG: [], mxV: []};
 var ARR_FIELDS = {vendor: 1, month: 1, type: 1, item: 1};
@@ -490,8 +491,13 @@ function pruneOthers(k){
     } else if (S.f[f.k] && !optionsFor(f.k).some(function(o){ return o.v === S.f[f.k]; })) S.f[f.k] = '';
   });
 }
-function setFilter(k, v){ S.f[k] = v; pruneOthers(k); }
-function setArrFilter(k, list){ S.f[k] = list.slice(); pruneOthers(k); }
+function setFilter(k, v){ S.f[k] = v; pruneOthers(k); applyAutoDefaults(k); }
+function setArrFilter(k, list){
+  S.f[k] = list.slice();
+  if (k === 'vendor' || k === 'type') S.fAuto[k] = false;
+  pruneOthers(k);
+  applyAutoDefaults(k);
+}
 function setVendorFilter(list){ setArrFilter('vendor', list); }
 function setMonthFilter(list){ setArrFilter('month', list); }
 function toggleArr(k, val){
@@ -501,26 +507,35 @@ function toggleArr(k, val){
 }
 function toggleVendor(name){ toggleArr('vendor', name); }
 function anyFilter(){ return FILT.some(function(f){ return ARR_FIELDS[f.k] ? S.f[f.k].length > 0 : !!S.f[f.k]; }); }
-function defaultFilters(){
-  // The dashboard's normal working view: Type = Raw Material + Biproduct,
-  // and every vendor except Farmley that actually has a row of those types
-  // (so the Vendor pill's selected count always matches what "Select all"
-  // in its own dropdown shows -- no vendor sits selected-but-not-listed).
-  // Computed fresh from ROWS every time, not from S.f/optionsFor, so a
-  // stale filter elsewhere never narrows what counts as "every vendor" or
-  // "every type" here.
-  var blank = {month: [], group: '', vendor: [], item: [], type: [], wh: ''};
-  if (!ROWS.length) return blank;
-  var tSeen = {}, types = [];
-  ROWS.forEach(function(r){ if (!tSeen[r.type]) { tSeen[r.type] = 1; types.push(r.type); } });
-  var wantTypes = ['Raw Material', 'Biproduct'];
-  var type = types.filter(function(t){ return wantTypes.indexOf(t) > -1; });
-  var typeOk = {}; type.forEach(function(t){ typeOk[t] = 1; });
-  var vSeen = {}, vendor = [];
-  ROWS.forEach(function(r){
-    if (typeOk[r.type] && r.vendor !== 'Farmley' && !vSeen[r.vendor]) { vSeen[r.vendor] = 1; vendor.push(r.vendor); }
-  });
-  return {month: [], group: '', vendor: vendor, item: [], type: type, wh: ''};
+/* Vendor and Type both open on a standing default (every vendor except
+   Farmley; Type = Raw Material + Biproduct) rather than blank. Unlike a
+   value the person picks by hand, that default has to keep tracking
+   "every valid option right now" as OTHER filters change -- otherwise
+   switching Month (say) would prune it once via pruneOthers and then
+   never restore what a broader selection would again allow, silently
+   narrowing later totals. So each of these fields carries its own
+   S.fAuto flag: true means "still on the dashboard's default, keep it
+   in sync with whatever's valid," false means "the person set this by
+   hand, leave it alone." applyAutoDefaults() re-derives any field still
+   in auto mode every time a DIFFERENT filter changes; setArrFilter()
+   flips a field's own flag to false the moment the person touches it
+   directly (including via Select all / Clear within its own panel). */
+var DEFAULT_TYPES = ['Raw Material', 'Biproduct'];
+function autoTypeValue(){
+  return optionsFor('type').map(function(o){ return o.v; }).filter(function(t){ return DEFAULT_TYPES.indexOf(t) > -1; });
+}
+function autoVendorValue(){
+  return optionsFor('vendor').map(function(o){ return o.v; }).filter(function(v){ return v !== 'Farmley'; });
+}
+function applyAutoDefaults(changedKey){
+  if (!ROWS.length) return;
+  if (changedKey !== 'type' && S.fAuto.type) S.f.type = autoTypeValue();
+  if (changedKey !== 'vendor' && S.fAuto.vendor) S.f.vendor = autoVendorValue();
+}
+function resetToDefaults(){
+  S.f = {month: [], group: '', vendor: [], item: [], type: [], wh: ''};
+  S.fAuto = {vendor: true, type: true};
+  if (ROWS.length) { S.f.type = autoTypeValue(); S.f.vendor = autoVendorValue(); }
 }
 
 /* ============================ AGGREGATION ============================ */
@@ -644,7 +659,8 @@ function parseWorkbook(wb){
 function loadRaw(raw, src, keepFilters){
   ROWS = normalize(raw);
   SRC = src;
-  if (!keepFilters) { S.f = defaultFilters(); S.msOpen = false; S.msQuery = ''; }
+  if (!keepFilters) { resetToDefaults(); S.msOpen = false; S.msQuery = ''; }
+  else { if (S.fAuto.type) S.f.type = autoTypeValue(); if (S.fAuto.vendor) S.f.vendor = autoVendorValue(); }
   renderBadge();
 }
 function renderBadge(){
@@ -1135,7 +1151,7 @@ document.addEventListener('click', function(e){
     return;
   }
   if (t.closest('#btnFilters')) { S.fOpen = !S.fOpen; renderFilters(); return; }
-  if (t.closest('#btnClear')) { S.f = defaultFilters(); S.msOpen = false; go(); return; }
+  if (t.closest('#btnClear')) { resetToDefaults(); S.msOpen = false; go(); return; }
   if (t.closest('#btnMore')) { S.txLimit += 200; fillLines(); return; }
   if (t.closest('#btnCsv')) { exportCsv(); return; }
   if (t.closest('#btnReset, [data-reset]')) { idbSet(null).then(function(){ loadRaw(EMBEDDED, {name: 'Embedded data', at: null, uploaded: false}); S.report = null; S.imp = {state: 'idle'}; S.txQ = ''; go(); toast('Original data restored'); }); return; }
