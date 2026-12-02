@@ -271,6 +271,15 @@ table.t{width:100%;border-collapse:separate;border-spacing:0;font-size:13px}
 .t td.two b{display:block;font-weight:700;overflow:hidden;text-overflow:ellipsis}
 .t td.two small{display:block;font-size:11.5px;color:var(--faint);overflow:hidden;text-overflow:ellipsis}
 
+/* ============ Lines table (All lines tab + its PDF export) ============ */
+.t.lines{table-layout:fixed;width:100%}
+.t.lines th:nth-child(1),.t.lines td:nth-child(1){width:38%}
+.t.lines th:nth-child(2),.t.lines td:nth-child(2){width:30%}
+.t.lines th:nth-child(3),.t.lines td:nth-child(3){width:16%;text-align:center}
+.t.lines th:nth-child(4),.t.lines td:nth-child(4){width:16%;text-align:center}
+.t.lines td{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.t.lines td.nm{max-width:none}
+
 /* ============ Print / PDF export ("Export PDF" on the lines table) ============ */
 html{-webkit-print-color-adjust:exact;print-color-adjust:exact;color-adjust:exact}
 #printArea{display:none}
@@ -939,7 +948,7 @@ function viewLines(F){
     '<div class="segs" role="group" aria-label="Profit or loss">' + plSeg('all', 'All') + plSeg('profit', 'Profit') + plSeg('loss', 'Loss') + '</div>' +
     '<span class="hint" id="txCount"></span><button class="ghost" id="btnCsv">Export CSV</button><button class="ghost" id="btnPdf">Export PDF</button></div></div>' +
     '<div class="subbar" id="txSub"></div>' +
-    '<div class="tw" style="max-height:680px;overflow:auto"><table class="t"><thead><tr>' + th('item', 'Item name', true) + th('vendor', 'Vendor name', true) + th('qty', 'Qty (kg)') + th('pl', 'Net P/L') + '</tr></thead><tbody id="txBody"></tbody></table></div>' +
+    '<div class="tw" style="max-height:680px;overflow:auto;max-width:960px"><table class="t lines"><thead><tr>' + th('item', 'Item name', true) + th('vendor', 'Vendor name', true) + th('qty', 'Qty (kg)') + th('pl', 'Net P/L') + '</tr></thead><tbody id="txBody"></tbody></table></div>' +
     '<button class="ghost more" id="btnMore" hidden>Show more lines</button></section>';
 }
 function subBar(list){
@@ -952,7 +961,7 @@ function subBar(list){
     '<div class="si"><b class="' + tone(t.pl) + '">' + pct(t.mg) + '</b><span>Margin</span></div>';
 }
 function lineRow(r){
-  return '<tr><td class="nm" style="max-width:260px" title="' + esc(r.item) + '">' + esc(r.short) + '</td><td class="l" style="max-width:200px;overflow:hidden;text-overflow:ellipsis" title="' + esc(r.vendor) + '">' + esc(r.vshort) + '</td><td>' + inr(r.qty) + '</td><td class="' + tone(r.pl) + '"><b>' + exact(r.pl) + '</b></td></tr>';
+  return '<tr><td class="nm" title="' + esc(r.item) + '">' + esc(r.short) + '</td><td class="l" title="' + esc(r.vendor) + '">' + esc(r.vshort) + '</td><td>' + inr(r.qty) + '</td><td class="' + tone(r.pl) + '"><b>' + exact(r.pl) + '</b></td></tr>';
 }
 function fillLines(){
   var F = filtered(), list = txRows(F), shown = list.slice(0, S.txLimit);
@@ -972,7 +981,7 @@ function exportPdf(){
   var list = txRows(filtered());
   var rows = list.map(lineRow).join('') || '<tr><td colspan="4" class="empty">No lines match.</td></tr>';
   var area = $('#printArea');
-  area.innerHTML = '<table class="t"><thead><tr><th class="l">Item name</th><th class="l">Vendor name</th><th>Qty (kg)</th><th>Net P/L</th></tr></thead><tbody>' + rows + '</tbody></table>';
+  area.innerHTML = '<table class="t lines"><thead><tr><th class="l">Item name</th><th class="l">Vendor name</th><th>Qty (kg)</th><th>Net P/L</th></tr></thead><tbody>' + rows + '</tbody></table>';
   var oldTitle = document.title;
   document.title = 'Farmley P&L lines';
   setTimeout(function(){
