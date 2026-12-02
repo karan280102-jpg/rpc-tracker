@@ -280,9 +280,23 @@ table.t{width:100%;border-collapse:separate;border-spacing:0;font-size:13px}
 .t.lines td{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .t.lines td.nm{max-width:none}
 
+/* ============ Lines: profit | loss split columns ============ */
+.lines-grid{display:grid;grid-template-columns:1fr 1fr;gap:18px;align-items:start}
+@media (max-width:860px){.lines-grid{grid-template-columns:1fr}}
+.lines-col{min-width:0;transition:filter .18s ease,opacity .18s ease}
+.lines-col.dim{filter:blur(3px);opacity:.4;pointer-events:none;user-select:none}
+.lines-head{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.lines-head .hint{margin-left:auto}
+.lines-tag{display:inline-block;font-size:12px;font-weight:800;padding:3px 11px;border-radius:999px}
+.lines-tag.pos{color:var(--pos);background:color-mix(in srgb,var(--pos) 14%,transparent);border:1px solid color-mix(in srgb,var(--pos) 35%,transparent)}
+.lines-tag.neg{color:var(--neg);background:color-mix(in srgb,var(--neg) 14%,transparent);border:1px solid color-mix(in srgb,var(--neg) 35%,transparent)}
+
 /* ============ Print / PDF export ("Export PDF" on the lines table) ============ */
 html{-webkit-print-color-adjust:exact;print-color-adjust:exact;color-adjust:exact}
 #printArea{display:none}
+.lines-pdf-block{margin-bottom:24px}
+.lines-pdf-block:last-child{margin-bottom:0}
+.lines-pdf-h{font-size:15px;margin:0 0 8px;font-weight:800}
 @media print{
   body>*:not(#printArea){display:none!important}
   #printArea{display:block!important;background:var(--bg);color:var(--text);padding:0;margin:0}
@@ -478,7 +492,7 @@ var SHEET_ID = '1ekONhU3apPWrydYnMQmzBlc1Yh7UWbR1s7C8U-o0rj4';
 var SYNC = {state: 'idle', at: null, err: null};
 var S = {fOpen: false, tab: 'overview', f: {month: [], group: '', vendor: [], item: [], type: [], wh: ''},
          fAuto: {vendor: true, type: true}, msOpen: false, msQuery: '',
-         imp: {state: 'idle'}, report: null, mx: 'pl', mxZoom: 'fit', mxFit: 1, mxScroll: false, txQ: '', txPL: 'all', txSort: {k: 'pl', d: 1}, txLimit: 150};
+         imp: {state: 'idle'}, report: null, mx: 'pl', mxZoom: 'fit', mxFit: 1, mxScroll: false, txQ: '', txPL: 'all', txLimitP: 150, txLimitL: 150};
 var V = {mxG: [], mxV: []};
 var ARR_FIELDS = {vendor: 1, month: 1, type: 1, item: 1};
 var FILT = [
@@ -925,31 +939,37 @@ function mountMatrix(){
 }
 
 /* ============================ VIEW: ALL LINES ============================ */
-function txRows(F){
-  var q = S.txQ.trim().toLowerCase(), k = S.txSort.k, d = S.txSort.d, pl = S.txPL;
-  var list = F.filter(function(r){
-    if (!(!q || (r.item + ' ' + r.group + ' ' + r.vendor + ' ' + r.wh + ' ' + r.type).toLowerCase().indexOf(q) > -1)) return false;
-    if (pl === 'profit') return r.pl > 0;
-    if (pl === 'loss') return r.pl < 0;
-    return true;
-  });
-  list.sort(function(a, b){
-    var x = a[k], y = b[k];
-    if (typeof x === 'string') return -d * x.localeCompare(y);
-    return cmpNum(x, y) * -d;
-  });
-  return list;
+function searchFiltered(F){
+  var q = S.txQ.trim().toLowerCase();
+  if (!q) return F;
+  return F.filter(function(r){ return (r.item + ' ' + r.group + ' ' + r.vendor + ' ' + r.wh + ' ' + r.type).toLowerCase().indexOf(q) > -1; });
+}
+function splitRows(F){
+  var list = searchFiltered(F);
+  var profit = list.filter(function(r){ return r.pl > 0; }).sort(function(a, b){ return b.pl - a.pl; });
+  var loss = list.filter(function(r){ return r.pl < 0; }).sort(function(a, b){ return a.pl - b.pl; });
+  return {all: list, profit: profit, loss: loss};
+}
+function linesHead(){
+  return '<tr><th class="l">Item name</th><th class="l">Vendor name</th><th>Qty (kg)</th><th>Net P/L</th></tr>';
+}
+function linesCol(id, label, tone_, emptyMsg){
+  return '<div class="lines-col" id="' + id + '">' +
+    '<div class="lines-head"><span class="lines-tag ' + tone_ + '">' + label + '</span><span class="hint" id="' + id + 'Cnt"></span></div>' +
+    '<div class="tw" style="max-height:600px;overflow:auto"><table class="t lines"><thead>' + linesHead() + '</thead><tbody id="' + id + 'Body"></tbody></table></div>' +
+    '<button class="ghost more" id="' + id + 'More" hidden>Show more</button></div>';
 }
 function viewLines(F){
-  function th(k, l, left){ return '<th class="' + (left ? 'l ' : '') + (S.txSort.k === k ? 'sorted' : '') + '" data-tsort="' + k + '">' + l + (S.txSort.k === k ? (S.txSort.d > 0 ? ' \u25BE' : ' \u25B4') : '') + '</th>'; }
   function plSeg(k, l){ return '<button type="button" class="seg' + (S.txPL === k ? ' on' : '') + '" data-txpl="' + k + '">' + l + '</button>'; }
   return '<section class="panel"><div class="seg-row"><input class="search" id="txQ" type="search" placeholder="Search item, group, vendor or warehouse" value="' + esc(S.txQ) + '" aria-label="Search lines">' +
     '<div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">' +
     '<div class="segs" role="group" aria-label="Profit or loss">' + plSeg('all', 'All') + plSeg('profit', 'Profit') + plSeg('loss', 'Loss') + '</div>' +
-    '<span class="hint" id="txCount"></span><button class="ghost" id="btnCsv">Export CSV</button><button class="ghost" id="btnPdf">Export PDF</button></div></div>' +
+    '<button class="ghost" id="btnCsv">Export CSV</button><button class="ghost" id="btnPdf">Export PDF</button></div></div>' +
     '<div class="subbar" id="txSub"></div>' +
-    '<div class="tw" style="max-height:680px;overflow:auto;max-width:960px"><table class="t lines"><thead><tr>' + th('item', 'Item name', true) + th('vendor', 'Vendor name', true) + th('qty', 'Qty (kg)') + th('pl', 'Net P/L') + '</tr></thead><tbody id="txBody"></tbody></table></div>' +
-    '<button class="ghost more" id="btnMore" hidden>Show more lines</button></section>';
+    '<div class="lines-grid" id="linesGrid">' +
+    linesCol('colProfit', 'Profit', 'pos', 'No profit lines match.') +
+    linesCol('colLoss', 'Loss', 'neg', 'No loss lines match.') +
+    '</div></section>';
 }
 function subBar(list){
   var t = totals(list), q = S.txQ.trim();
@@ -963,25 +983,38 @@ function subBar(list){
 function lineRow(r){
   return '<tr><td class="nm" title="' + esc(r.item) + '">' + esc(r.short) + '</td><td class="l" title="' + esc(r.vendor) + '">' + esc(r.vshort) + '</td><td>' + inr(r.qty) + '</td><td class="' + tone(r.pl) + '"><b>' + exact(r.pl) + '</b></td></tr>';
 }
+function fillLinesCol(id, rows, limitKey, emptyMsg){
+  var limit = S[limitKey], shown = rows.slice(0, limit);
+  $('#' + id).classList.toggle('dim', (id === 'colProfit' && S.txPL === 'loss') || (id === 'colLoss' && S.txPL === 'profit'));
+  $('#' + id + 'Body').innerHTML = shown.map(lineRow).join('') || '<tr><td colspan="4" class="empty">' + emptyMsg + '</td></tr>';
+  $('#' + id + 'Cnt').textContent = 'Showing ' + shown.length + ' of ' + rows.length;
+  $('#' + id + 'More').hidden = shown.length >= rows.length;
+}
 function fillLines(){
-  var F = filtered(), list = txRows(F), shown = list.slice(0, S.txLimit);
-  $('#txSub').innerHTML = subBar(list);
-  $('#txBody').innerHTML = shown.map(lineRow).join('') || '<tr><td colspan="4" class="empty">No lines match.</td></tr>';
-  $('#txCount').textContent = 'Showing ' + shown.length + ' of ' + list.length + ' lines';
-  $('#btnMore').hidden = shown.length >= list.length;
+  var sp = splitRows(filtered());
+  $('#txSub').innerHTML = subBar(sp.all);
+  fillLinesCol('colProfit', sp.profit, 'txLimitP', 'No profit lines match.');
+  fillLinesCol('colLoss', sp.loss, 'txLimitL', 'No loss lines match.');
 }
 function exportCsv(){
-  var list = txRows(filtered());
+  var sp = splitRows(filtered()), list = [];
+  if (S.txPL !== 'loss') list = list.concat(sp.profit);
+  if (S.txPL !== 'profit') list = list.concat(sp.loss);
   function q(s){ s = String(s); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }
   var head = ['Item Name', 'Item Group', 'Vendor (Selling Party)', 'Qty (kg)', 'Grand Total', 'Actual COGS', 'Bulk P/L', 'Warehouse', 'Type'];
   var csv = '\ufeff' + [head.join(',')].concat(list.map(function(r){ return [r.item, r.group, r.vendor, r.qty, r.rev.toFixed(2), r.cogs.toFixed(2), r.pl.toFixed(2), r.wh, r.type].map(q).join(','); })).join('\n');
   saveFile('Farmley_PL_lines.csv', csv);
 }
 function exportPdf(){
-  var list = txRows(filtered());
-  var rows = list.map(lineRow).join('') || '<tr><td colspan="4" class="empty">No lines match.</td></tr>';
-  var area = $('#printArea');
-  area.innerHTML = '<table class="t lines"><thead><tr><th class="l">Item name</th><th class="l">Vendor name</th><th>Qty (kg)</th><th>Net P/L</th></tr></thead><tbody>' + rows + '</tbody></table>';
+  var sp = splitRows(filtered());
+  function block(list, label, tone_, emptyMsg){
+    var rows = list.map(lineRow).join('') || '<tr><td colspan="4" class="empty">' + emptyMsg + '</td></tr>';
+    return '<div class="lines-pdf-block"><h4 class="lines-pdf-h ' + tone_ + '">' + label + '</h4><table class="t lines"><thead>' + linesHead() + '</thead><tbody>' + rows + '</tbody></table></div>';
+  }
+  var blocks = '';
+  if (S.txPL !== 'loss') blocks += block(sp.profit, 'Profit', 'pos', 'No profit lines match.');
+  if (S.txPL !== 'profit') blocks += block(sp.loss, 'Loss', 'neg', 'No loss lines match.');
+  $('#printArea').innerHTML = blocks;
   var oldTitle = document.title;
   document.title = 'Farmley P&L lines';
   setTimeout(function(){
@@ -1063,7 +1096,7 @@ function handleFile(f){
         if (typeof XLSX === 'undefined') throw new Error('The Excel reader did not load. Check your internet connection and try again.');
         var res = parseWorkbook(XLSX.read(new Uint8Array(rd.result), {type: 'array'})), at = stamp();
         loadRaw(res.rows, {name: f.name, at: at, uploaded: true});
-        S.report = res.report; S.txQ = ''; S.txLimit = 150;
+        S.report = res.report; S.txQ = ''; S.txLimitP = 150; S.txLimitL = 150;
         S.imp = {state: 'ok', name: f.name};
         idbSet({raw: res.rows, name: f.name, at: at, report: res.report}).then(function(ok){ if (!ok) toast('Loaded, but this browser would not save it for next time'); });
       } catch (err) { S.imp = {state: 'error', name: f.name, msg: err.message || 'The file could not be read.'}; }
@@ -1155,7 +1188,7 @@ document.addEventListener('change', function(e){
   if (s) { setFilter(s.dataset.f, s.value); go(); }
 });
 document.addEventListener('input', function(e){
-  if (e.target.id === 'txQ') { S.txQ = e.target.value; S.txLimit = 150; fillLines(); }
+  if (e.target.id === 'txQ') { S.txQ = e.target.value; S.txLimitP = 150; S.txLimitL = 150; fillLines(); }
   else if (e.target.id === 'msQuery') {
     S.msQuery = e.target.value; renderFilters();
     var el = $('#msQuery'); if (el) { el.focus(); var p = el.value.length; try { el.setSelectionRange(p, p); } catch (err) {} }
@@ -1183,7 +1216,6 @@ document.addEventListener('click', function(e){
   if (t.closest('#drop')) { $('#file').click(); return; }
   if (t.closest('#btnXlsx')) { try { exportXlsx(); } catch (err) { toast('Could not build the Excel file'); } return; }
   if ((el = t.closest('[data-mx]'))) { S.mx = el.dataset.mx; go(); return; }
-  if ((el = t.closest('th[data-tsort]'))) { var k2 = el.dataset.tsort; S.txSort = S.txSort.k === k2 ? {k: k2, d: -S.txSort.d} : {k: k2, d: ['item', 'group', 'vendor', 'wh', 'type'].indexOf(k2) > -1 ? -1 : 1}; go(); return; }
   if ((el = t.closest('td.c'))) { var g = V.mxG[+el.dataset.gi], vn = V.mxV[+el.dataset.vi]; if (g && vn) { S.f.group = ''; S.f.vendor = []; setVendorFilter([vn.name]); setFilter('group', g.name); S.msOpen = false; S.tab = 'lines'; S.txQ = ''; toast('Showing the lines for ' + vn.label + ' in ' + g.name); go(); window.scrollTo({top: 0}); } return; }
   if ((el = t.closest('[data-mxz]'))) {
     var za = el.dataset.mxz;
@@ -1193,9 +1225,10 @@ document.addEventListener('click', function(e){
     return;
   }
   if (t.closest('#btnFilters')) { S.fOpen = !S.fOpen; renderFilters(); return; }
-  if (t.closest('#btnClear')) { resetToDefaults(); S.msOpen = false; S.txPL = 'all'; go(); return; }
-  if ((el = t.closest('[data-txpl]'))) { S.txPL = el.dataset.txpl; S.txLimit = 150; go(); return; }
-  if (t.closest('#btnMore')) { S.txLimit += 200; fillLines(); return; }
+  if (t.closest('#btnClear')) { resetToDefaults(); S.msOpen = false; S.txPL = 'all'; S.txLimitP = 150; S.txLimitL = 150; go(); return; }
+  if ((el = t.closest('[data-txpl]'))) { S.txPL = el.dataset.txpl; go(); return; }
+  if (t.closest('#colProfitMore')) { S.txLimitP += 200; fillLines(); return; }
+  if (t.closest('#colLossMore')) { S.txLimitL += 200; fillLines(); return; }
   if (t.closest('#btnCsv')) { exportCsv(); return; }
   if (t.closest('#btnPdf')) { exportPdf(); return; }
   if (t.closest('#btnReset, [data-reset]')) { idbSet(null).then(function(){ loadRaw(EMBEDDED, {name: 'Embedded data', at: null, uploaded: false}); S.report = null; S.imp = {state: 'idle'}; S.txQ = ''; go(); toast('Original data restored'); }); return; }
