@@ -319,6 +319,8 @@ body:not(.v-tr) .tv { display: none !important; }
 :is(#trTable,#rsTable) th.pdy, :is(#trTable,#rsTable) td.pdy { border-right: 1px solid var(--line-2); }
 :is(#trTable,#rsTable) td.pdy0 { color: #9cc3f2; font-weight: 600; }
 :is(#trTable,#rsTable) td.ih { color: #c9b8f0; font-weight: 600; }
+.trcheck { font-size: 12px; color: var(--muted); padding: 6px 2px 0; line-height: 1.5; }
+.trcheck .ok { color: #7fdcb6; font-weight: 700; } .trcheck .warn { color: var(--red); font-weight: 700; }
 .daypill { align-self: end; border: 0; background: var(--gold); color: #1b1503; padding: 8px 14px; border-radius: 999px; font: 700 12.5px var(--body); cursor: pointer; }
 @media (max-width: 1100px) { .kpis.trk { grid-template-columns: repeat(3, 1fr); } }
 @media (max-width: 760px) { .kpis.trk { grid-template-columns: repeat(2, 1fr); } }
@@ -529,6 +531,7 @@ td .tag.bad { background: rgba(236,106,92,.14); color: var(--red); } td .tag.ex 
     <div class="grpchips" id="trMonths" role="group" aria-label="Month"></div>
     <div class="grpchips" id="trGroups" role="group" aria-label="Item group"></div>
     <div class="trstats" id="trStats"></div>
+    <div class="trcheck" id="trCheck"></div>
   </section>
 
   <section class="sec tv" id="trSec">
@@ -1187,6 +1190,15 @@ td .tag.bad { background: rgba(236,106,92,.14); color: var(--red); } td .tag.ex 
     const days = [...dayTot.keys()].sort().reverse();
     if (S.trDay && !dayTot.has(S.trDay)) S.trDay = null;
     // KPIs
+    { const A = doc && doc.trendAudit, box = $('#trCheck'); box.replaceChildren();
+      if (A) {
+        const inM = d => S.trMonth === 'All' || d.slice(0, 7) === S.trMonth;
+        const rpcDays = new Set(allM.map(r => r.date));
+        const quiet = A.other.filter(o => inM(o[0]) && !rpcDays.has(o[0])).sort((a, b) => b[0].localeCompare(a[0]));
+        box.append(A.noDate ? el('span', 'warn', '⚠ Data check: ') : el('span', 'ok', '✓ Data check: '), `sheet read in full · ${fmt.int(A.rows)} rows · dates up to ${fmt.date(A.last)}`);
+        if (A.noDate) box.append(' · ', el('span', 'warn', `⚠ ${A.noDate} RPC row${A.noDate === 1 ? '' : 's'} had no readable date and could not be placed on a day. Check the Date column.`));
+        if (quiet.length) box.append(' · Days with entries but nothing sent to RPC (not shown as columns): ', quiet.slice(0, 8).map(o => `${dayLbl(o[0]).d} (${o[1]} ${o[1] === 1 ? 'entry' : 'entries'}, ${fmt.kg(o[2])} kg → ${o[3].slice(0, 2).join(', ')}${o[3].length > 2 ? '…' : ''})`).join('; ') + (quiet.length > 8 ? `; +${quiet.length - 8} more` : ''));
+      } }
     const view = S.trDay ? sel.filter(r => r.date === S.trDay) : sel;
     const tot = view.reduce((a, r) => a + r.qty, 0);
     const top = days.reduce((a, d) => !a || dayTot.get(d) > dayTot.get(a) ? d : a, null);
@@ -1565,15 +1577,21 @@ td .tag.bad { background: rgba(236,106,92,.14); color: var(--red); } td .tag.ex 
     for (const l of ledgers) { const c = L(l); if (!c.group) continue; for (const r of l.rows) { const k = norm(r[c.item]); if (k && r[c.group] && !groupMap.has(k)) groupMap.set(k, String(r[c.group]).trim()); } }
     const c = L(src);
     const recs = [], names = new Set(), monthCount = new Map();
+    const audit = { rows: 0, last: '', other: new Map(), noDate: 0 };   // completeness check shown on Daily Trend
     for (const r of src.rows) {
-      if (c.wh && !/rpc/i.test(r[c.wh] || '')) continue;
+      const isRpc = !c.wh || /rpc/i.test(r[c.wh] || '');
       const k = norm(r[c.item]); if (!k || ignored(r[c.item])) continue;
-      names.add(k);
-      const q = num(r[c.inq]); if (q <= 0) continue;
+      audit.rows++;
+      if (isRpc) names.add(k);
+      const q = num(r[c.inq]);
       let d = toISO(r[c.date]);
       const mo = c.month ? monthOf(r[c.month]) : null;
       if (!d && mo) d = `${mo[1]}-${String(mo[0]).padStart(2, '0')}-01`;
-      if (!d) continue;
+      if (d && mo && +d.slice(5, 7) !== mo[0] && +d.slice(8, 10) === mo[0]) d = `${d.slice(0, 4)}-${String(mo[0]).padStart(2, '0')}-${d.slice(5, 7)}`;
+      if (d && d > audit.last) audit.last = d;
+      if (!isRpc) { if (d && q > 0) { const o = audit.other.get(d) || { n: 0, q: 0, wh: new Set() }; o.n++; o.q += q; o.wh.add(String(r[c.wh] || '').replace(/\s*[-–]\s*CBSPL.*$/i, '').trim()); audit.other.set(d, o); } continue; }
+      if (q <= 0) continue;
+      if (!d) { audit.noDate++; continue; }
       if (mo && +d.slice(5, 7) !== mo[0]) { if (+d.slice(8, 10) === mo[0]) d = `${d.slice(0, 4)}-${String(mo[0]).padStart(2, '0')}-${d.slice(5, 7)}`; else d = `${mo[1]}-${String(mo[0]).padStart(2, '0')}-01`; }
       monthCount.set(d.slice(0, 7), (monthCount.get(d.slice(0, 7)) || 0) + 1);
       recs.push({ name: String(r[c.item]).trim(), d, k, q, rate: num(r[c.rate]), vt: c.vt ? String(r[c.vt] ?? '') : '', vno: c.vno ? String(r[c.vno] ?? '') : '', vend: c.vend ? String(r[c.vend] ?? '').trim() || '—' : '—', batch: c.batch ? String(r[c.batch] ?? '') : '', wh: c.wh ? String(r[c.wh] ?? '').replace(/\s*-\s*CBSPL\s*$/i, '').trim() || 'RPC' : 'RPC' });
@@ -1600,7 +1618,7 @@ td .tag.bad { background: rgba(236,106,92,.14); color: var(--red); } td .tag.ex 
       }
     }
     const asOf = recs.reduce((m, r) => r.d > m ? r.d : m, '');
-    return { otherRecs, fileName, projSheet, ledgerSheet: src.name, proj, recs, names, groupMap, key, asOf, ledgerRows: src.rows.length, nonUse, nonUseSheet };
+    return { audit, otherRecs, fileName, projSheet, ledgerSheet: src.name, proj, recs, names, groupMap, key, asOf, ledgerRows: src.rows.length, nonUse, nonUseSheet };
   }
   function assemble(P, key) {
     const projKeys = new Set(P.proj.map(p => p.k));
@@ -1951,6 +1969,7 @@ td .tag.bad { background: rgba(236,106,92,.14); color: var(--red); } td .tag.ex 
     const doc = assemble(P, P.key);
     // Daily Trend uses every RPC receipt in the sheet, whatever the month: [date, item, group, qty, warehouse, voucher]
     { const pg = new Map(P.proj.map(p => [p.k, [p.item, p.group || P.groupMap.get(p.k) || guessGroup(p.item)]]));
+      doc.trendAudit = { rows: P.audit.rows, last: P.audit.last, noDate: P.audit.noDate, other: [...P.audit.other].map(([d, o]) => [d, o.n, Math.round(o.q), [...o.wh]]) };
       doc.trendAll = P.recs.map(r => { const g = pg.get(r.k); return [r.d, g ? g[0] : r.name, g ? g[1] : (P.groupMap.get(r.k) || guessGroup(r.name)), Math.round(r.q * 1000) / 1000, r.wh, r.vno]; }); }
     doc.liveSheet = true; doc.source = 'Google Sheet'; doc.viaCopy = via; doc.__mr = P.__mr;
     return doc;
