@@ -270,8 +270,8 @@ td.item .flag.info { color: #8fbcf0; border-color: rgba(106,167,232,.5); }
 @keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: no-preference) { .rise { animation: rise .45s cubic-bezier(.2,.8,.2,1) both; } }
 /* view switch: Projection vs RPC | MR pendency */
-.views { display: flex; gap: 6px; margin: 2px 0 10px; padding: 4px; width: fit-content; background: var(--panel); border: 1px solid var(--line); border-radius: 999px; }
-.views button { border: 0; background: transparent; color: var(--muted); padding: 8px 18px; border-radius: 999px; cursor: pointer; font: 600 13.5px var(--body); display: inline-flex; gap: 8px; align-items: center; }
+.views { display: flex; gap: 4px; margin: 0; padding: 3px; align-self: flex-end; width: fit-content; background: var(--panel); border: 1px solid var(--line); border-radius: 999px; }
+.views button { border: 0; background: transparent; color: var(--muted); padding: 6px 15px; border-radius: 999px; cursor: pointer; font: 600 13.5px var(--body); display: inline-flex; gap: 8px; align-items: center; }
 .views button .n { font-size: 11px; padding: 1px 7px; border-radius: 999px; background: rgba(236,106,92,.16); color: var(--red); font-variant-numeric: tabular-nums; }
 .views button[aria-selected="true"] { background: var(--gold); color: #1b1503; }
 .views button[aria-selected="true"] .n { background: rgba(27,21,3,.15); color: #1b1503; }
@@ -319,7 +319,44 @@ body:not(.v-tr) .tv { display: none !important; }
 :is(#trTable,#rsTable) th.pdy, :is(#trTable,#rsTable) td.pdy { border-right: 1px solid var(--line-2); }
 :is(#trTable,#rsTable) td.pdy0 { color: #9cc3f2; font-weight: 600; }
 :is(#trTable,#rsTable) td.ih { color: #c9b8f0; font-weight: 600; }
-.trcheck { font-size: 12px; color: var(--muted); padding: 6px 2px 0; line-height: 1.5; }
+.cpt { gap: 0; }
+.cpt .tools { padding: 5px 8px; gap: 6px 12px; align-items: center; }
+.cpt .tf { display: flex; align-items: center; gap: 6px; }
+.cpt .tf > label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.cpt .seg { padding: 2px; gap: 2px; }
+.cpt .seg button { padding: 4px 9px; font-size: 12px; }
+.cpt .zoom { padding: 2px; } .cpt .zoom button { height: 24px; width: 26px; font-size: 15px; } .cpt .zoom button.fit { width: auto; font-size: 11.5px; padding: 0 9px; } .cpt .zoom span { min-width: 36px; font-size: 11.5px; }
+.cpt input[type=search] { padding: 4px 9px; font-size: 12.5px; border-radius: 8px; }
+.cpt .btn { padding: 5px 11px !important; font-size: 12.5px; }
+.cpt .daypill { align-self: center; padding: 5px 12px; font-size: 12px; }
+.top .actions .btn { padding: 6px 12px; font-size: 12.5px; }
+.top { gap: 10px 18px; }
+.views button { font-size: 13px; }
+@media (max-width: 1380px) { .views button { padding: 6px 11px; } .brand h1 { font-size: 26px; } }
+.cpt .seg button { padding: 4px 8px; }
+.cpt .seg button .n { font-size: 10.5px; }
+.cpt #trReset, .cpt #rsReset { font-size: 0 !important; gap: 0; padding: 6px 8px !important; }
+.cpt #trReset svg, .cpt #rsReset svg { width: 15px; height: 15px; }
+.chiprow { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 6px 0 0; }
+.chiprow .grpchips { display: contents; }
+.chiprow .sepv { width: 1px; height: 18px; background: var(--line-2); margin: 0 4px; }
+.cpt .grpchips button { padding: 3px 9px; font-size: 11.5px; }
+.cpt .mchips button { border-color: rgba(226,184,84,.35); }
+.statrow { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; padding-top: 6px; }
+.cpt .trstats { padding: 0; font-size: 12px; gap: 4px 12px; }
+.cpt .trstats b { font-size: 15px; }
+.dcwrap { position: relative; }
+.dcbtn { border: 1px solid var(--line-2); background: var(--panel); color: var(--muted); border-radius: 999px; padding: 3px 10px; font: 600 11.5px var(--body); cursor: pointer; display: inline-flex; gap: 5px; align-items: center; }
+.dcbtn i { font-style: normal; color: #7fdcb6; font-weight: 800; }
+.dcbtn.warn { border-color: var(--red); color: var(--red); } .dcbtn.warn i { color: var(--red); }
+.dcbtn:hover, .dcbtn[aria-expanded="true"] { border-color: var(--gold); color: var(--text); }
+#trSec .sec-h { display: none; }
+#rsSec .sec-h .idx, #rsSec .sec-h h2 { display: none; }
+#rsSec .sec-h p { font-size: 11.5px; }
+.trcheck[hidden] { display: none; }
+.trcheck { position: absolute; right: 0; top: calc(100% + 6px); z-index: 30; width: min(620px, 86vw); padding: 12px 14px; border-radius: 12px; background: var(--panel-2); border: 1px solid var(--line-2); box-shadow: 0 14px 34px rgba(0,0,0,.45); font-size: 12px; color: var(--muted); line-height: 1.55; }
+.trcheck ul { margin: 6px 0 0; padding-left: 16px; } .trcheck li { margin: 2px 0; }
+.trcheck .h { color: var(--text); font-weight: 700; }
 .trcheck .ok { color: #7fdcb6; font-weight: 700; } .trcheck .warn { color: var(--red); font-weight: 700; }
 .daypill { align-self: end; border: 0; background: var(--gold); color: #1b1503; padding: 8px 14px; border-radius: 999px; font: 700 12.5px var(--body); cursor: pointer; }
 @media (max-width: 1100px) { .kpis.trk { grid-template-columns: repeat(3, 1fr); } }
@@ -367,11 +404,16 @@ td .tag.bad { background: rgba(236,106,92,.14); color: var(--red); } td .tag.ex 
         <span id="freshText">Waiting for data</span>
       </div>
     </div>
+    <nav class="views" role="tablist" aria-label="Dashboard view">
+    <button type="button" role="tab" data-v="trend" aria-selected="true">Daily Trend</button>
+    <button type="button" role="tab" data-v="raised" aria-selected="false">MR Raised</button>
+    <button type="button" role="tab" data-v="proj" aria-selected="false">Projection vs RPC</button>
+  </nav>
     <div class="actions">
       <button class="btn" id="btnRefresh" type="button" title="Fetch the latest published data">
         <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9M13.5 2.5v3h-3"/></svg>Refresh</button>
       <button class="btn" id="btnExport" type="button" hidden>
-        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M8 2v8m0 0 3-3m-3 3L5 7M2.5 11v2.5h11V11"/></svg>Download Excel</button>
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M8 2v8m0 0 3-3m-3 3L5 7M2.5 11v2.5h11V11"/></svg>Excel</button>
       <div class="share" id="shareWrap">
         <button class="btn gold" id="btnShare" type="button" aria-haspopup="menu" aria-expanded="false" title="Share this view as a PDF or image">
           <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="3.5" r="1.8"/><circle cx="4" cy="8" r="1.8"/><circle cx="12" cy="12.5" r="1.8"/><path d="m5.6 7.1 4.8-2.6M5.6 8.9l4.8 2.6"/></svg>Share</button>
@@ -387,11 +429,6 @@ td .tag.bad { background: rgba(236,106,92,.14); color: var(--red); } td .tag.ex 
     </div>
   </header>
 
-  <nav class="views" role="tablist" aria-label="Dashboard view">
-    <button type="button" role="tab" data-v="trend" aria-selected="true">Daily Trend</button>
-    <button type="button" role="tab" data-v="raised" aria-selected="false">MR Raised</button>
-    <button type="button" role="tab" data-v="proj" aria-selected="false">Projection vs RPC</button>
-  </nav>
 
   <div class="upbar pv" id="upBar" role="button" tabindex="0" aria-label="Upload a new Projection Excel file">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 16V4m0 0-4.5 4.5M12 4l4.5 4.5M4 15v4.5h16V15"/></svg>
@@ -504,7 +541,7 @@ td .tag.bad { background: rgba(236,106,92,.14); color: var(--red); } td .tag.ex 
     </div>
   </section>
 
-  <section class="sec tv" style="margin-top:4px">
+  <section class="sec tv cpt">
     <div class="tools" style="position:static">
       <div class="tf"><label>RPC warehouse</label>
         <div class="seg" id="trWh" role="group" aria-label="Warehouse"></div>
@@ -515,23 +552,23 @@ td .tag.bad { background: rgba(236,106,92,.14); color: var(--red); } td .tag.ex 
           <button type="button" data-s="pend" aria-pressed="false">Pendency · high → low</button>
         </div>
       </div>
-      <div class="tf" style="flex:0 1 180px;min-width:0"><label for="trSearch">Search item</label><input id="trSearch" type="search" placeholder="Chia, cashew, khalas…" autocomplete="off"></div>
+      <div class="tf" style="flex:0 1 170px;min-width:120px"><label for="trSearch">Search item</label><input id="trSearch" type="search" placeholder="Chia, cashew, khalas…" autocomplete="off"></div>
       <button type="button" class="daypill" id="trDayPill" hidden title="Back to all days"></button>
       <div class="tf"><label>Zoom</label>
         <div class="zoom" role="group" aria-label="Table zoom">
           <button type="button" id="trZoomOut" title="Zoom out" aria-label="Zoom out">−</button>
-          <span id="trZoomV">100%</span>
+          <span id="trZoomV" title="Zoom">100%</span>
           <button type="button" id="trZoomIn" title="Zoom in" aria-label="Zoom in">+</button>
-          <button type="button" id="trZoomFit" class="fit" title="Fit the whole month on screen">Fit month</button>
+          <button type="button" id="trZoomFit" class="fit" title="Fit the whole table on screen">Fit</button>
         </div>
       </div>
-      <button type="button" class="btn" id="trReset" style="margin-left:auto;padding:9px 14px" title="All days, all warehouses, all groups, sort by total">
+      <button type="button" class="btn" id="trReset" style="margin-left:auto;padding:9px 14px" title="Reset: all months, all days, all warehouses, all groups, sort by total" aria-label="Reset">
         <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2.5 8a5.5 5.5 0 1 0 1.6-3.9M2.5 2.5v3h3"/></svg>Reset</button>
     </div>
-    <div class="grpchips" id="trMonths" role="group" aria-label="Month"></div>
-    <div class="grpchips" id="trGroups" role="group" aria-label="Item group"></div>
-    <div class="trstats" id="trStats"></div>
-    <div class="trcheck" id="trCheck"></div>
+    <div class="chiprow"><div class="grpchips mchips" id="trMonths" role="group" aria-label="Month"></div><i class="sepv"></i><div class="grpchips" id="trGroups" role="group" aria-label="Item group"></div></div>
+    <div class="statrow"><div class="trstats" id="trStats"></div>
+      <span class="dcwrap"><button type="button" class="dcbtn" id="trCheckBtn" aria-expanded="false" title="Data check: what was read from the sheet"><i>✓</i> Data check</button>
+      <div class="trcheck" id="trCheck" hidden></div></span></div>
   </section>
 
   <section class="sec tv" id="trSec">
@@ -545,7 +582,7 @@ td .tag.bad { background: rgba(236,106,92,.14); color: var(--red); } td .tag.ex 
     </div>
   </section>
 
-  <section class="sec rsv" style="margin-top:4px">
+  <section class="sec rsv cpt">
     <div class="tools" style="position:static">
       <div class="tf"><label>Show in cells</label>
         <div class="seg" id="rsShow" role="group" aria-label="Show in cells">
@@ -560,7 +597,7 @@ td .tag.bad { background: rgba(236,106,92,.14); color: var(--red); } td .tag.ex 
           <button type="button" data-s="pend" aria-pressed="false">Pending · high → low</button>
         </div>
       </div>
-      <div class="tf" style="flex:0 1 170px;min-width:0"><label for="rsSearch">Search item</label><input id="rsSearch" type="search" placeholder="Chia, mango, flax…" autocomplete="off" style="width:100%;min-width:0;box-sizing:border-box"></div>
+      <div class="tf" style="flex:0 1 160px;min-width:120px"><label for="rsSearch">Search item</label><input id="rsSearch" type="search" placeholder="Chia, mango, flax…" autocomplete="off" style="width:100%;min-width:0;box-sizing:border-box"></div>
       <button type="button" class="daypill" id="rsDayPill" hidden title="Back to all dates"></button>
       <div class="tf"><label>Zoom</label>
         <div class="zoom" role="group" aria-label="Table zoom">
@@ -568,11 +605,10 @@ td .tag.bad { background: rgba(236,106,92,.14); color: var(--red); } td .tag.ex 
           <button type="button" id="rsZoomFit" class="fit" title="Fit all dates on screen">Fit</button>
         </div>
       </div>
-      <button type="button" class="btn" id="rsReset" style="margin-left:auto;padding:9px 14px" title="Latest month, all groups, all dates">
+      <button type="button" class="btn" id="rsReset" style="margin-left:auto;padding:9px 14px" title="Reset: latest month, all groups, all dates" aria-label="Reset">
         <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2.5 8a5.5 5.5 0 1 0 1.6-3.9M2.5 2.5v3h3"/></svg>Reset</button>
     </div>
-    <div class="grpchips" id="rsMonths" role="group" aria-label="MR month"></div>
-    <div class="grpchips" id="rsGroups" role="group" aria-label="Item group"></div>
+    <div class="chiprow"><div class="grpchips mchips" id="rsMonths" role="group" aria-label="MR month"></div><i class="sepv"></i><div class="grpchips" id="rsGroups" role="group" aria-label="Item group"></div></div>
     <div class="trstats" id="rsStats"></div>
   </section>
 
@@ -1190,14 +1226,20 @@ td .tag.bad { background: rgba(236,106,92,.14); color: var(--red); } td .tag.ex 
     const days = [...dayTot.keys()].sort().reverse();
     if (S.trDay && !dayTot.has(S.trDay)) S.trDay = null;
     // KPIs
-    { const A = doc && doc.trendAudit, box = $('#trCheck'); box.replaceChildren();
+    { const A = doc && doc.trendAudit, box = $('#trCheck'), btn = $('#trCheckBtn'); box.replaceChildren();
+      btn.hidden = !A; btn.classList.toggle('warn', !!(A && A.noDate)); btn.firstElementChild.textContent = A && A.noDate ? '⚠' : '✓';
       if (A) {
         const inM = d => S.trMonth === 'All' || d.slice(0, 7) === S.trMonth;
         const rpcDays = new Set(allM.map(r => r.date));
         const quiet = A.other.filter(o => inM(o[0]) && !rpcDays.has(o[0])).sort((a, b) => b[0].localeCompare(a[0]));
-        box.append(A.noDate ? el('span', 'warn', '⚠ Data check: ') : el('span', 'ok', '✓ Data check: '), `sheet read in full · ${fmt.int(A.rows)} rows · dates up to ${fmt.date(A.last)}`);
-        if (A.noDate) box.append(' · ', el('span', 'warn', `⚠ ${A.noDate} RPC row${A.noDate === 1 ? '' : 's'} had no readable date and could not be placed on a day. Check the Date column.`));
-        if (quiet.length) box.append(' · Days with entries but nothing sent to RPC (not shown as columns): ', quiet.slice(0, 8).map(o => `${dayLbl(o[0]).d} (${o[1]} ${o[1] === 1 ? 'entry' : 'entries'}, ${fmt.kg(o[2])} kg → ${o[3].slice(0, 2).join(', ')}${o[3].length > 2 ? '…' : ''})`).join('; ') + (quiet.length > 8 ? `; +${quiet.length - 8} more` : ''));
+        const ul = el('ul');
+        ul.append(el('li', null, `Sheet read in full: ${fmt.int(A.rows)} rows, dates up to ${fmt.date(A.last)}.`));
+        if (A.noDate) { const li = el('li'); li.append(el('span', 'warn', `⚠ ${A.noDate} RPC row${A.noDate === 1 ? '' : 's'} had no readable date and could not be placed on a day. Check the Date column in the sheet.`)); ul.append(li); }
+        else ul.append(el('li', null, 'Every RPC receipt has a valid date and is counted.'));
+        if (quiet.length) { const li = el('li', null, 'Days with entries but nothing sent to RPC (no column for these):'); const sub = el('ul');
+          quiet.forEach(o => sub.append(el('li', null, `${dayLbl(o[0]).w}, ${dayLbl(o[0]).d}: ${o[1]} ${o[1] === 1 ? 'entry' : 'entries'}, ${fmt.kg(o[2])} kg → ${o[3].join(', ')}`))); li.append(sub); ul.append(li); }
+        ul.append(el('li', null, 'Only RPC warehouses are counted (RPC Indore, RPC Kundli, BRG RPC). All quantities in kg. Click a date heading to see only that day.'));
+        box.append(el('div', 'h', 'Data check'), ul);
       } }
     const view = S.trDay ? sel.filter(r => r.date === S.trDay) : sel;
     const tot = view.reduce((a, r) => a + r.qty, 0);
@@ -2151,6 +2193,8 @@ td .tag.bad { background: rgba(236,106,92,.14); color: var(--red); } td .tag.ex 
   $('#trWh').addEventListener('click', e => { const b = e.target.closest('button[data-w]'); if (b) { S.trWh = b.dataset.w; renderTrend(); } });
   $('#trHead').addEventListener('click', e => { const s = e.target.closest('th[data-s]'); if (s) { S.trSort = s.dataset.s; renderTrend(); return; } const h = e.target.closest('th[data-d]'); if (h) { S.trDay = h.dataset.d; renderTrend(); } });
   $('#trSort').addEventListener('click', e => { const b = e.target.closest('button[data-s]'); if (b) { S.trSort = b.dataset.s; renderTrend(); } });
+  $('#trCheckBtn').addEventListener('click', e => { e.stopPropagation(); const b = $('#trCheck'); b.hidden = !b.hidden; $('#trCheckBtn').setAttribute('aria-expanded', String(!b.hidden)); });
+  document.addEventListener('click', e => { if (!e.target.closest('.dcwrap')) { $('#trCheck').hidden = true; $('#trCheckBtn').setAttribute('aria-expanded', 'false'); } });
   $('#trMonths').addEventListener('click', e => { const b = e.target.closest('button[data-m]'); if (b) { S.trMonth = b.dataset.m; S.trDay = null; renderTrend(); } });
   $('#trReset').addEventListener('click', () => { S.trMonth = 'All'; S.trDay = null; S.trWh = 'All'; S.trGroup = 'All'; S.trQ = ''; S.trSort = 'tot'; $('#trSearch').value = ''; renderTrend(); });
   render(); showLocalNote();
