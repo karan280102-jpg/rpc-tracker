@@ -526,6 +526,7 @@ td .tag.bad { background: rgba(236,106,92,.14); color: var(--red); } td .tag.ex 
       <button type="button" class="btn" id="trReset" style="margin-left:auto;padding:9px 14px" title="All days, all warehouses, all groups, sort by total">
         <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2.5 8a5.5 5.5 0 1 0 1.6-3.9M2.5 2.5v3h3"/></svg>Reset</button>
     </div>
+    <div class="grpchips" id="trMonths" role="group" aria-label="Month"></div>
     <div class="grpchips" id="trGroups" role="group" aria-label="Item group"></div>
     <div class="trstats" id="trStats"></div>
   </section>
@@ -772,7 +773,7 @@ td .tag.bad { background: rgba(236,106,92,.14); color: var(--red); } td .tag.ex 
     sort: { key: 'sent', dir: -1 },
     open: null, live: false, names: {},
     view: 'proj', mr: null, mrMonth: 'All', mrGroup: 'All', mrQ: '', mrShow: 'pending', mrSort: 'pend:-1', mrOpen: null, mrAll: false,
-    trDay: null, trWh: 'All', trGroup: 'All', trQ: '', trSort: 'tot', rsMonth: null, rsGroup: 'All', rsQ: '', rsShow: 'both', rsSort: 'qty', rsDay: null, rsZoom: 1,
+    trDay: null, trMonth: 'All', trWh: 'All', trGroup: 'All', trQ: '', trSort: 'tot', rsMonth: null, rsGroup: 'All', rsQ: '', rsShow: 'both', rsSort: 'qty', rsDay: null, rsZoom: 1,
   };
 
   /* ---------------- model ---------------- */
@@ -1146,13 +1147,26 @@ td .tag.bad { background: rgba(236,106,92,.14); color: var(--red); } td .tag.ex 
   function trData(doc) {
     const proj = doc.projection || [], whs = doc.warehouses || [];
     const out = [];
+    if (doc.trendAll) {
+      const pm = new Map(proj.map(p => [norm(p[0]), p]));
+      doc.trendAll.forEach(r => { const q = +r[3] || 0; if (q <= 0) return; const p = pm.get(norm(r[1]));
+        out.push({ date: r[0], item: p ? p[0] : r[1], group: (p && p[1]) || r[2] || 'Other', pend: p && p[9] != null ? +p[9] || 0 : null, ih: p && p[3] != null ? Math.max((+p[3] || 0) - (+p[5] || 0), 0) : null, qty: q, wh: whCat(r[4] || ''), vno: r[5] }); });
+      return out;
+    }
     (doc.receipts || []).forEach(r => { const p = proj[r[1]]; if (!p) return; const q = +r[2] || 0; if (q <= 0) return;
       out.push({ date: r[0], item: p[0], group: p[1] || 'Other', pend: p[9] == null ? null : +p[9] || 0, ih: p[3] == null ? null : Math.max((+p[3] || 0) - (+p[5] || 0), 0), qty: q, wh: whCat(whs[r[8]] || 'RPC Indore - Raw Material Stores'), vno: r[5] }); });
     return out;
   }
   function renderTrend() {
     const doc = currentDoc();
-    const all = doc ? trData(doc) : [];
+    const allM = doc ? trData(doc) : [];
+    const mq = new Map(); allM.forEach(r => { const m = r.date.slice(0, 7); mq.set(m, (mq.get(m) || 0) + r.qty); });
+    const tMonths = [...mq.keys()].sort().reverse();
+    if (S.trMonth !== 'All' && !mq.has(S.trMonth)) S.trMonth = 'All';
+    $('#trMonths').hidden = tMonths.length < 2;
+    $('#trMonths').replaceChildren(...['All', ...tMonths].map(m => { const b = el('button'); b.type = 'button'; b.dataset.m = m; b.setAttribute('aria-pressed', String(S.trMonth === m));
+      b.append(m === 'All' ? 'All months' : fmt.monthLabel(m), el('span', 'n', fmt.kg(m === 'All' ? allM.reduce((a, r) => a + r.qty, 0) : mq.get(m)))); return b; }));
+    const all = allM.filter(r => S.trMonth === 'All' || r.date.slice(0, 7) === S.trMonth);
     const whs = TR_WH.filter(w => all.some(r => r.wh === w)).concat([...new Set(all.map(r => r.wh))].filter(w => !TR_WH.includes(w)));
     if (S.trWh !== 'All' && !whs.includes(S.trWh)) S.trWh = 'All';
     const wq = w => all.filter(r => w === 'All' || r.wh === w).reduce((a, r) => a + r.qty, 0);
@@ -1160,7 +1174,7 @@ td .tag.bad { background: rgba(236,106,92,.14); color: var(--red); } td .tag.ex 
     const inWh = all.filter(r => S.trWh === 'All' || r.wh === S.trWh);
     const gq = new Map(); inWh.forEach(r => gq.set(r.group, (gq.get(r.group) || 0) + r.qty));
     // projection items with nothing sent yet still belong in the list (All warehouses)
-    const zeroP = (doc && S.trWh === 'All') ? (doc.projection || []).filter(p => !p[8] && !all.some(r => r.item === p[0])) : [];
+    const zeroP = (doc && S.trWh === 'All') ? (doc.projection || []).filter(p => !p[8] && !all.some(r => norm(r.item) === norm(p[0]))) : [];
     zeroP.forEach(p => { const g = p[1] || 'Other'; if (!gq.has(g)) gq.set(g, 0); });
     const groups = [...gq.keys()].sort((a, b) => gq.get(b) - gq.get(a) || a.localeCompare(b));
     if (S.trGroup !== 'All' && !groups.includes(S.trGroup)) S.trGroup = 'All';
@@ -1182,7 +1196,7 @@ td .tag.bad { background: rgba(236,106,92,.14); color: var(--red); } td .tag.ex 
     const pill = $('#trDayPill'); pill.hidden = !S.trDay; if (S.trDay) pill.textContent = dayLbl(S.trDay).w + ', ' + dayLbl(S.trDay).d + '   ✕  all days';
     $('#trStats').replaceChildren(...(sel.length ? (S.trDay
       ? [st(fmt.kg(tot), 'em', 'kg sent on ' + dayLbl(S.trDay).w + ', ' + fmt.date(S.trDay)), sep(), st(fmt.int(view.length), null, 'receipts'), sep(), st(fmt.int(itemSet.size), null, 'items')]
-      : [st(fmt.kg(tot), 'em', 'kg sent in ' + fmt.monthLabel(S.month)), sep(), st(fmt.int(view.length), null, 'receipts'), sep(), st(fmt.int(days.length), null, 'dispatch days'), sep(),
+      : [st(fmt.kg(tot), 'em', (S.trMonth === 'All' ? (days.length ? 'kg sent · ' + dayLbl(days[days.length - 1]).d + ' – ' + dayLbl(days[0]).d : 'kg sent') : 'kg sent in ' + fmt.monthLabel(S.trMonth))), sep(), st(fmt.int(view.length), null, 'receipts'), sep(), st(fmt.int(days.length), null, 'dispatch days'), sep(),
          st(fmt.kg(tot / days.length), null, 'kg avg per day'), sep(), st(dayLbl(top).d, 'gd', 'busiest · ' + fmt.kg(dayTot.get(top)) + ' kg'), sep(), st(fmt.int(itemSet.size), null, 'items')]) : []));
     // table
     const head = $('#trHead'), body = $('#trBody');
@@ -1217,7 +1231,7 @@ td .tag.bad { background: rgba(236,106,92,.14); color: var(--red); } td .tag.ex 
       const tt = el('tr', 'total'); tt.append(el('td', 'item b', 'Total · ' + items.length + ' items'), el('td'), el('td', 'n tot', fmt.kg(tot)), el('td', 'n pdy0', fmt.kg(pendTot)), el('td', 'n ih pdy', fmt.kg(ihTot)), ...wcols.map(w => el('td', 'n', fmt.kg(view.filter(r => r.wh === w).reduce((a, r) => a + r.qty, 0)))), el('td', 'n', fmt.int(view.length)));
       body.replaceChildren(...trs, tt);
     }
-    $('#trFoot').textContent = `${items.length} item${items.length === 1 ? '' : 's'} · ${S.trDay ? fmt.date(S.trDay) : days.length + ' dispatch days in ' + fmt.monthLabel(S.month)}${S.trWh !== 'All' ? ' · ' + S.trWh : ''}${S.trGroup !== 'All' ? ' · ' + S.trGroup : ''}`;
+    $('#trFoot').textContent = `${items.length} item${items.length === 1 ? '' : 's'} · ${S.trDay ? fmt.date(S.trDay) : days.length + ' dispatch days · ' + (S.trMonth === 'All' ? 'all months' : fmt.monthLabel(S.trMonth))}${S.trWh !== 'All' ? ' · ' + S.trWh : ''}${S.trGroup !== 'All' ? ' · ' + S.trGroup : ''}`;
   }
   const ZOOMS = [0.5, 0.6, 0.7, 0.8, 0.9, 1, 1.15, 1.3];
   function applyZoom() {
@@ -1235,7 +1249,7 @@ td .tag.bad { background: rgba(236,106,92,.14); color: var(--red); } td .tag.ex 
     if (typeof XLSX === 'undefined') { toast('The Excel tool needs an internet connection. Check it and press Refresh.'); return; }
     const doc = currentDoc(); if (!doc) return;
     const q = S.trQ.trim().toLowerCase();
-    const sel = trData(doc).filter(r => (S.trWh === 'All' || r.wh === S.trWh) && (S.trGroup === 'All' || r.group === S.trGroup) && (!q || r.item.toLowerCase().includes(q)) && (!S.trDay || r.date === S.trDay));
+    const sel = trData(doc).filter(r => (S.trMonth === 'All' || r.date.slice(0, 7) === S.trMonth) && (S.trWh === 'All' || r.wh === S.trWh) && (S.trGroup === 'All' || r.group === S.trGroup) && (!q || r.item.toLowerCase().includes(q)) && (!S.trDay || r.date === S.trDay));
     if (!sel.length) { toast('Nothing to download for these filters.'); return; }
     const days = [...new Set(sel.map(r => r.date))].sort().reverse();
     const by = new Map(); sel.forEach(r => { if (!by.has(r.item)) by.set(r.item, { 'Item': r.item, 'Item group': r.group, 'Pendency (kg)': r.pend == null ? null : Math.round(r.pend), 'In-hand usable (kg)': r.ih == null ? null : Math.round(r.ih) }); const o = by.get(r.item); const k = fmt.date(r.date); o[k] = (o[k] || 0) + r.qty; });
@@ -1935,6 +1949,9 @@ td .tag.bad { background: rgba(236,106,92,.14); color: var(--red); } td .tag.ex 
     P.__mr = await readMR(via);
     if (!P.key) throw new Error('could not work out the projection month');
     const doc = assemble(P, P.key);
+    // Daily Trend uses every RPC receipt in the sheet, whatever the month: [date, item, group, qty, warehouse, voucher]
+    { const pg = new Map(P.proj.map(p => [p.k, [p.item, p.group || P.groupMap.get(p.k) || guessGroup(p.item)]]));
+      doc.trendAll = P.recs.map(r => { const g = pg.get(r.k); return [r.d, g ? g[0] : r.name, g ? g[1] : (P.groupMap.get(r.k) || guessGroup(r.name)), Math.round(r.q * 1000) / 1000, r.wh, r.vno]; }); }
     doc.liveSheet = true; doc.source = 'Google Sheet'; doc.viaCopy = via; doc.__mr = P.__mr;
     return doc;
   }
@@ -2115,7 +2132,8 @@ td .tag.bad { background: rgba(236,106,92,.14); color: var(--red); } td .tag.ex 
   $('#trWh').addEventListener('click', e => { const b = e.target.closest('button[data-w]'); if (b) { S.trWh = b.dataset.w; renderTrend(); } });
   $('#trHead').addEventListener('click', e => { const s = e.target.closest('th[data-s]'); if (s) { S.trSort = s.dataset.s; renderTrend(); return; } const h = e.target.closest('th[data-d]'); if (h) { S.trDay = h.dataset.d; renderTrend(); } });
   $('#trSort').addEventListener('click', e => { const b = e.target.closest('button[data-s]'); if (b) { S.trSort = b.dataset.s; renderTrend(); } });
-  $('#trReset').addEventListener('click', () => { S.trDay = null; S.trWh = 'All'; S.trGroup = 'All'; S.trQ = ''; S.trSort = 'tot'; $('#trSearch').value = ''; renderTrend(); });
+  $('#trMonths').addEventListener('click', e => { const b = e.target.closest('button[data-m]'); if (b) { S.trMonth = b.dataset.m; S.trDay = null; renderTrend(); } });
+  $('#trReset').addEventListener('click', () => { S.trMonth = 'All'; S.trDay = null; S.trWh = 'All'; S.trGroup = 'All'; S.trQ = ''; S.trSort = 'tot'; $('#trSearch').value = ''; renderTrend(); });
   render(); showLocalNote();
   requestAnimationFrame(finishLoader);
   sync(false);
