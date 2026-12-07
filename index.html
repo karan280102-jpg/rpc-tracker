@@ -283,6 +283,8 @@ body:not(.v-rs) .rsv { display: none !important; }
 #rsTable td.c .p.ok { color: #7fdcb6; font-weight: 500; }
 #trTable tr.zrow td.item { color: var(--muted); }
 #trTable tr.zrow td.tot { color: var(--red); }
+#trTable td.rt, #trTable th.rt { color: var(--gold-2); } #trTable td.rt sup { color: var(--dim); }
+#trDrawer tr.hl td { background: rgba(226,184,84,.10); }
 #rsTable td.pq { color: var(--red); font-weight: 600; }
 #rsTable th.lb, #rsTable td.lb { border-left: 1px solid var(--line-2); }
 #rsTable td.mq { color: var(--gold-2); font-weight: 700; }
@@ -711,6 +713,20 @@ td .tag.bad { background: rgba(236,106,92,.14); color: var(--red); } td .tag.ex 
   </div>
 </aside>
 
+<aside class="drawer" id="trDrawer" aria-hidden="true" aria-labelledby="tdTitle">
+  <div class="dh">
+    <div><div class="sec-h"><div class="idx" id="tdGroup">Item</div></div><h3 id="tdTitle">—</h3></div>
+    <button class="x" id="tdClose" type="button" aria-label="Close">×</button>
+  </div>
+  <div class="db">
+    <div class="facts" id="tdFacts"></div>
+    <div class="sub-h" id="tdSub">Receipts into RPC</div>
+    <div class="card" style="margin:0 22px 22px;"><table><thead><tr>
+      <th><span>Date</span></th><th class="n"><span>Qty (kg)</span></th><th class="n"><span>Rate (₹/kg)</span></th><th class="n"><span>Value (₹)</span></th><th><span>Warehouse</span></th><th><span>Voucher</span></th>
+    </tr></thead><tbody id="tdRows"></tbody></table></div>
+  </div>
+</aside>
+
 <aside class="drawer" id="mrDrawer" aria-hidden="true" aria-labelledby="mdTitle">
   <div class="dh">
     <div><div class="sec-h"><div class="idx" id="mdGroup">Item</div></div><h3 id="mdTitle">—</h3></div>
@@ -793,6 +809,7 @@ td .tag.bad { background: rgba(236,106,92,.14); color: var(--red); } td .tag.ex 
     int: v => v == null || isNaN(v) ? '—' : nf0.format(v),
     rs: v => v == null || isNaN(v) ? '—' : '₹' + nf0.format(Math.round(v)),
     r2: v => v == null || isNaN(v) ? '—' : nf0.format(Math.round(v)),
+    rt: v => v == null || isNaN(v) ? '—' : (+v).toLocaleString('en-IN', { minimumFractionDigits: 0, maximumFractionDigits: 2 }),
     pct: v => v == null || isNaN(v) ? '—' : (v * 100).toFixed(1) + '%',
     inr: v => v == null || isNaN(v) ? '—' : '₹' + nf0.format(Math.round(v)),
     date: s => { if (!s) return '—'; const [y, m, d] = s.split('-'); return `${+d} ${MONTHS[+m - 1]} ${y}`; },
@@ -1156,6 +1173,27 @@ td .tag.bad { background: rgba(236,106,92,.14); color: var(--red); } td .tag.ex 
   }
   const rsRowsSel = () => ((S.mr && S.mr.rows) || []).filter(r => (r[4] || r[8]) && rsMonthOf(r) >= RS_FROM && (S.rsMonth === 'All' || S.rsMonth == null || rsMonthOf(r) === S.rsMonth));
   function openMrDrawer(item, src) { S.mrSrc = src || 'mr'; S.mrOpen = item; renderMrDrawer(); $('#mrDrawer').classList.add('on'); $('#scrim').classList.add('on'); $('#mrDrawer').setAttribute('aria-hidden', 'false'); $$('#mrBody tr').forEach(r => r.classList.toggle('sel', r.dataset.item === item)); setTimeout(() => $('#mdClose').focus(), 50); }
+  function openTrDrawer(item) {
+    const doc = currentDoc(); if (!doc) return;
+    const q = S.trMonth;
+    const rows = trData(doc).filter(r => r.item === item && (q === 'All' || r.date.slice(0, 7) === q) && (S.trWh === 'All' || r.wh === S.trWh)).sort((a, b) => b.date.localeCompare(a.date) || b.qty - a.qty);
+    if (!rows.length) return;
+    S.trOpen = item;
+    $('#tdGroup').textContent = rows[0].group + ' · ' + (q === 'All' ? 'All months' : fmt.monthLabel(q)) + (S.trWh !== 'All' ? ' · ' + S.trWh : '');
+    $('#tdTitle').textContent = item;
+    const tq = rows.reduce((a, r) => a + r.qty, 0), rr = rows.filter(r => r.rate > 0), rq = rr.reduce((a, r) => a + r.qty, 0), rv = rr.reduce((a, r) => a + r.qty * r.rate, 0);
+    const days = new Set(rows.map(r => r.date));
+    const fact = (l, v, c) => { const d = el('div'); d.append(el('span', null, l), el('b', c || null, v)); return d; };
+    const p = rows[0];
+    $('#tdFacts').replaceChildren(fact('Sent to RPC', fmt.kg(tq) + ' kg', 'g'), fact('Avg rate', rq ? '₹' + fmt.rt(rv / rq) + ' / kg' : '–', 'y'), fact('Value', rv ? '₹' + fmt.kg(rv) : '–'), fact('Dispatch days', fmt.int(days.size)),
+      fact('Pendency', p.pend == null ? '–' : fmt.kg(p.pend) + ' kg', 'r'), fact('In-hand usable', p.ih == null ? '–' : fmt.kg(p.ih) + ' kg'), fact('Receipts', fmt.int(rows.length)), fact('Rate range', rr.length ? '₹' + fmt.rt(Math.min(...rr.map(r => r.rate))) + ' – ₹' + fmt.rt(Math.max(...rr.map(r => r.rate))) : '–'));
+    $('#tdSub').textContent = 'Receipts into RPC · latest first' + (S.trDay ? ' · ' + fmt.date(S.trDay) + ' highlighted' : '');
+    $('#tdRows').replaceChildren(...rows.map(r => { const tr = el('tr', r.date === S.trDay ? 'hl' : null);
+      tr.append(el('td', 'b', dayLbl(r.date).w + ', ' + fmt.date(r.date)), el('td', 'n b', fmt.kg(r.qty)), el('td', 'n', r.rate > 0 ? fmt.rt(r.rate) : '–'), el('td', 'n m', r.rate > 0 ? fmt.kg(r.qty * r.rate) : '–'), el('td', 'm', r.wh), el('td', 'm', r.vno || '—')); return tr; }),
+      (() => { const tr = el('tr', 'total'); tr.append(el('td', 'b', 'Total'), el('td', 'n', fmt.kg(tq)), el('td', 'n', rq ? fmt.rt(rv / rq) : '–'), el('td', 'n', rv ? fmt.kg(rv) : '–'), el('td'), el('td')); return tr; })());
+    $('#trDrawer').classList.add('on'); $('#scrim').classList.add('on'); $('#trDrawer').setAttribute('aria-hidden', 'false'); setTimeout(() => $('#tdClose').focus(), 50);
+  }
+  function closeTrDrawer() { S.trOpen = null; $('#trDrawer').classList.remove('on'); $('#scrim').classList.remove('on'); $('#trDrawer').setAttribute('aria-hidden', 'true'); }
   function closeMrDrawer() { S.mrOpen = null; $('#mrDrawer').classList.remove('on'); $('#scrim').classList.remove('on'); $('#mrDrawer').setAttribute('aria-hidden', 'true'); $$('#mrBody tr.sel').forEach(r => r.classList.remove('sel')); }
   function renderMrDrawer() {
     const fromRs = S.mrSrc === 'raised';
@@ -1189,11 +1227,11 @@ td .tag.bad { background: rgba(236,106,92,.14); color: var(--red); } td .tag.ex 
     if (doc.trendAll) {
       const pm = new Map(proj.map(p => [norm(p[0]), p]));
       doc.trendAll.forEach(r => { const q = +r[3] || 0; if (q <= 0) return; const p = pm.get(norm(r[1]));
-        out.push({ date: r[0], item: p ? p[0] : r[1], group: (p && p[1]) || r[2] || 'Other', pend: p && p[9] != null ? +p[9] || 0 : null, ih: p && p[3] != null ? Math.max((+p[3] || 0) - (+p[5] || 0), 0) : null, qty: q, wh: whCat(r[4] || ''), vno: r[5] }); });
+        out.push({ date: r[0], item: p ? p[0] : r[1], group: (p && p[1]) || r[2] || 'Other', pend: p && p[9] != null ? +p[9] || 0 : null, ih: p && p[3] != null ? Math.max((+p[3] || 0) - (+p[5] || 0), 0) : null, qty: q, wh: whCat(r[4] || ''), whFull: r[4] || '', vno: r[5], rate: +r[6] || 0 }); });
       return out;
     }
     (doc.receipts || []).forEach(r => { const p = proj[r[1]]; if (!p) return; const q = +r[2] || 0; if (q <= 0) return;
-      out.push({ date: r[0], item: p[0], group: p[1] || 'Other', pend: p[9] == null ? null : +p[9] || 0, ih: p[3] == null ? null : Math.max((+p[3] || 0) - (+p[5] || 0), 0), qty: q, wh: whCat(whs[r[8]] || 'RPC Indore - Raw Material Stores'), vno: r[5] }); });
+      out.push({ date: r[0], item: p[0], group: p[1] || 'Other', pend: p[9] == null ? null : +p[9] || 0, ih: p[3] == null ? null : Math.max((+p[3] || 0) - (+p[5] || 0), 0), qty: q, wh: whCat(whs[r[8]] || 'RPC Indore - Raw Material Stores'), vno: r[5], rate: +r[3] || 0 }); });
     return out;
   }
   function renderTrend() {
@@ -1254,7 +1292,7 @@ td .tag.bad { background: rgba(236,106,92,.14); color: var(--red); } td .tag.ex 
          st(fmt.kg(tot / days.length), null, 'kg avg per day'), sep(), st(dayLbl(top).d, 'gd', 'busiest · ' + fmt.kg(dayTot.get(top)) + ' kg'), sep(), st(fmt.int(itemSet.size), null, 'items')]) : []));
     // table
     const head = $('#trHead'), body = $('#trBody');
-    const by = new Map(); view.forEach(r => { if (!by.has(r.item)) by.set(r.item, { item: r.item, group: r.group, pend: r.pend, ih: r.ih, tot: 0, d: new Map(), w: new Map(), n: 0 }); const o = by.get(r.item); o.tot += r.qty; o.n++; o.d.set(r.date, (o.d.get(r.date) || 0) + r.qty); o.w.set(r.wh, (o.w.get(r.wh) || 0) + r.qty); });
+    const by = new Map(); view.forEach(r => { if (!by.has(r.item)) by.set(r.item, { item: r.item, group: r.group, pend: r.pend, ih: r.ih, tot: 0, d: new Map(), w: new Map(), n: 0 }); const o = by.get(r.item); o.tot += r.qty; o.n++; if (r.rate > 0) { o.rq = (o.rq || 0) + r.qty; o.rv = (o.rv || 0) + r.qty * r.rate; (o.rates = o.rates || new Set()).add(r.rate); } o.d.set(r.date, (o.d.get(r.date) || 0) + r.qty); o.w.set(r.wh, (o.w.get(r.wh) || 0) + r.qty); });
     if (!S.trDay) zeroP.filter(p => (S.trGroup === 'All' || (p[1] || 'Other') === S.trGroup) && (!q || p[0].toLowerCase().includes(q) || String(p[1] || '').toLowerCase().includes(q)))
       .forEach(p => { if (!by.has(p[0])) by.set(p[0], { item: p[0], group: p[1] || 'Other', pend: p[9] == null ? null : +p[9] || 0, ih: p[3] == null ? null : Math.max((+p[3] || 0) - (+p[5] || 0), 0), tot: 0, d: new Map(), w: new Map(), n: 0, zero: true }); });
     const items = [...by.values()].sort((a, b) => (S.trSort === 'pend' ? ((b.pend ?? -1) - (a.pend ?? -1)) || b.tot - a.tot : b.tot - a.tot || (b.pend ?? -1) - (a.pend ?? -1)) || a.item.localeCompare(b.item));
@@ -1270,7 +1308,7 @@ td .tag.bad { background: rgba(236,106,92,.14); color: var(--red); } td .tag.ex 
       hr.append(th('Item', 'first'), ts, ps, ih);
       days.forEach(d => { const h = th(dayLbl(d).d, 'n dc'); h.dataset.d = d; h.title = dayLbl(d).w + ', ' + fmt.date(d) + ' · click to see only this day'; hr.append(h); });
       head.replaceChildren(hr);
-      const trs = items.map(o => { const tr = el('tr'); const td = el('td', 'item', o.item); td.title = o.group + (o.zero ? ' · nothing sent to RPC this month' : ''); if (o.zero) { tr.classList.add('zrow'); } tr.append(td, el('td', 'n tot', fmt.kg(o.tot)), pc(o), ic(o));
+      const trs = items.map(o => { const tr = el('tr'); const td = el('td', 'item', o.item); td.title = o.group + (o.zero ? ' · nothing sent to RPC this month' : ' · click to see each receipt with date, qty and rate'); if (o.zero) { tr.classList.add('zrow'); } else { tr.classList.add('click'); tr.dataset.item = o.item; tr.tabIndex = 0; } tr.append(td, el('td', 'n tot', fmt.kg(o.tot)), pc(o), ic(o));
         days.forEach(d => { const v = o.d.get(d); tr.append(el('td', 'n' + (v ? '' : ' z'), v ? fmt.kg(v) : '·')); }); return tr; });
       const tt = el('tr', 'total'); tt.append(el('td', 'item b', 'Total · ' + items.length + ' items'), el('td', 'n tot', fmt.kg(tot)), el('td', 'n pdy0', fmt.kg(pendTot)), el('td', 'n ih pdy', fmt.kg(ihTot))); days.forEach(d => tt.append(el('td', 'n', fmt.kg(dayTot.get(d)))));
       body.replaceChildren(...trs, tt);
@@ -1280,9 +1318,11 @@ td .tag.bad { background: rgba(236,106,92,.14); color: var(--red); } td .tag.ex 
       $('#trNote').textContent = 'All quantities in kg · Click the date button above to go back to all days';
       const wcols = (S.trWh === 'All' ? whs : [S.trWh]).filter(w => view.some(r => r.wh === w));
       const pendTot = items.reduce((a, o) => a + (o.pend || 0), 0), ihTot = items.reduce((a, o) => a + (o.ih || 0), 0);
-      const hr = el('tr'); hr.append(th('Item', 'first'), th('Item group'), th('Total', 'n tot'), th('Pendency', 'n'), th('In-hand usable', 'n pdy'), ...wcols.map(w => th(w, 'n')), th('Receipts', 'n')); head.replaceChildren(hr);
-      const trs = items.map(o => { const tr = el('tr'); tr.append(el('td', 'item', o.item), el('td', 'm', o.group), el('td', 'n tot', fmt.kg(o.tot)), el('td', 'n pdy0', o.pend == null ? '–' : fmt.kg(o.pend)), el('td', 'n ih pdy', o.ih == null ? '–' : fmt.kg(o.ih)), ...wcols.map(w => { const v = o.w.get(w); return el('td', 'n' + (v ? '' : ' z'), v ? fmt.kg(v) : '·'); }), el('td', 'n m', fmt.int(o.n))); return tr; });
-      const tt = el('tr', 'total'); tt.append(el('td', 'item b', 'Total · ' + items.length + ' items'), el('td'), el('td', 'n tot', fmt.kg(tot)), el('td', 'n pdy0', fmt.kg(pendTot)), el('td', 'n ih pdy', fmt.kg(ihTot)), ...wcols.map(w => el('td', 'n', fmt.kg(view.filter(r => r.wh === w).reduce((a, r) => a + r.qty, 0)))), el('td', 'n', fmt.int(view.length)));
+      const hr = el('tr'); hr.append(th('Item', 'first'), th('Item group'), th('Total', 'n tot'), th('Rate (₹/kg)', 'n rt'), th('Pendency', 'n'), th('In-hand usable', 'n pdy'), ...wcols.map(w => th(w, 'n')), th('Receipts', 'n')); head.replaceChildren(hr);
+      const rateTd = o => { const td = el('td', 'n rt', o.rq ? fmt.rt(o.rv / o.rq) : '–'); if (o.rates && o.rates.size > 1) { td.title = 'Weighted average of ' + [...o.rates].sort((a, b) => a - b).map(x => '₹' + fmt.rt(x)).join(', '); td.append(el('sup', null, '*')); } return td; };
+      const trs = items.map(o => { const tr = el('tr', 'click'); tr.dataset.item = o.item; tr.tabIndex = 0; tr.append(el('td', 'item', o.item), el('td', 'm', o.group), el('td', 'n tot', fmt.kg(o.tot)), rateTd(o), el('td', 'n pdy0', o.pend == null ? '–' : fmt.kg(o.pend)), el('td', 'n ih pdy', o.ih == null ? '–' : fmt.kg(o.ih)), ...wcols.map(w => { const v = o.w.get(w); return el('td', 'n' + (v ? '' : ' z'), v ? fmt.kg(v) : '·'); }), el('td', 'n m', fmt.int(o.n))); return tr; });
+      const tt = el('tr', 'total'); const arq = items.reduce((a, o) => a + (o.rq || 0), 0), arv = items.reduce((a, o) => a + (o.rv || 0), 0);
+      tt.append(el('td', 'item b', 'Total · ' + items.length + ' items'), el('td'), el('td', 'n tot', fmt.kg(tot)), el('td', 'n rt', arq ? fmt.rt(arv / arq) : '–'), el('td', 'n pdy0', fmt.kg(pendTot)), el('td', 'n ih pdy', fmt.kg(ihTot)), ...wcols.map(w => el('td', 'n', fmt.kg(view.filter(r => r.wh === w).reduce((a, r) => a + r.qty, 0)))), el('td', 'n', fmt.int(view.length)));
       body.replaceChildren(...trs, tt);
     }
     $('#trFoot').textContent = `${items.length} item${items.length === 1 ? '' : 's'} · ${S.trDay ? fmt.date(S.trDay) : days.length + ' dispatch days · ' + (S.trMonth === 'All' ? 'all months' : fmt.monthLabel(S.trMonth))}${S.trWh !== 'All' ? ' · ' + S.trWh : ''}${S.trGroup !== 'All' ? ' · ' + S.trGroup : ''}`;
@@ -2012,7 +2052,7 @@ td .tag.bad { background: rgba(236,106,92,.14); color: var(--red); } td .tag.ex 
     // Daily Trend uses every RPC receipt in the sheet, whatever the month: [date, item, group, qty, warehouse, voucher]
     { const pg = new Map(P.proj.map(p => [p.k, [p.item, p.group || P.groupMap.get(p.k) || guessGroup(p.item)]]));
       doc.trendAudit = { rows: P.audit.rows, last: P.audit.last, noDate: P.audit.noDate, other: [...P.audit.other].map(([d, o]) => [d, o.n, Math.round(o.q), [...o.wh]]) };
-      doc.trendAll = P.recs.map(r => { const g = pg.get(r.k); return [r.d, g ? g[0] : r.name, g ? g[1] : (P.groupMap.get(r.k) || guessGroup(r.name)), Math.round(r.q * 1000) / 1000, r.wh, r.vno]; }); }
+      doc.trendAll = P.recs.map(r => { const g = pg.get(r.k); return [r.d, g ? g[0] : r.name, g ? g[1] : (P.groupMap.get(r.k) || guessGroup(r.name)), Math.round(r.q * 1000) / 1000, r.wh, r.vno, Math.round((r.rate || 0) * 100) / 100]; }); }
     doc.liveSheet = true; doc.source = 'Google Sheet'; doc.viaCopy = via; doc.__mr = P.__mr;
     return doc;
   }
@@ -2148,7 +2188,7 @@ td .tag.bad { background: rgba(236,106,92,.14); color: var(--red); } td .tag.ex 
   S.sheet.id = (built.config && built.config.sheet) || LS.get('sheet') || '';
   window.__rpc = { parseWorkbook, assemble, build, totals, S };
   $('#btnRefresh').addEventListener('click', () => sync(true));
-  $$('.views button').forEach(b => b.addEventListener('click', () => { closeDrawer(); closeMrDrawer(); setView(b.dataset.v); window.scrollTo({ top: 0, behavior: 'smooth' }); }));
+  $$('.views button').forEach(b => b.addEventListener('click', () => { closeDrawer(); closeMrDrawer(); closeTrDrawer(); setView(b.dataset.v); window.scrollTo({ top: 0, behavior: 'smooth' }); }));
   $('#mrMonth').addEventListener('change', e => { S.mrMonth = e.target.value; renderMR(); });
   $('#mrGroup').addEventListener('change', e => { S.mrGroup = e.target.value; renderMR(); });
   $('#mrSearch').addEventListener('input', e => { S.mrQ = e.target.value; renderMR(); });
@@ -2195,6 +2235,12 @@ td .tag.bad { background: rgba(236,106,92,.14); color: var(--red); } td .tag.ex 
   $('#trSort').addEventListener('click', e => { const b = e.target.closest('button[data-s]'); if (b) { S.trSort = b.dataset.s; renderTrend(); } });
   $('#trCheckBtn').addEventListener('click', e => { e.stopPropagation(); const b = $('#trCheck'); b.hidden = !b.hidden; $('#trCheckBtn').setAttribute('aria-expanded', String(!b.hidden)); });
   document.addEventListener('click', e => { if (!e.target.closest('.dcwrap')) { $('#trCheck').hidden = true; $('#trCheckBtn').setAttribute('aria-expanded', 'false'); } });
+  const trPick = e => { if (e.target.closest('th')) return; const tr = e.target.closest('#trBody tr[data-item]'); if (tr) openTrDrawer(tr.dataset.item); };
+  $('#trBody').addEventListener('click', trPick);
+  $('#trBody').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); trPick(e); } });
+  $('#tdClose').addEventListener('click', closeTrDrawer);
+  $('#scrim').addEventListener('click', closeTrDrawer);
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && S.trOpen != null) closeTrDrawer(); });
   $('#trMonths').addEventListener('click', e => { const b = e.target.closest('button[data-m]'); if (b) { S.trMonth = b.dataset.m; S.trDay = null; renderTrend(); } });
   $('#trReset').addEventListener('click', () => { S.trMonth = 'All'; S.trDay = null; S.trWh = 'All'; S.trGroup = 'All'; S.trQ = ''; S.trSort = 'tot'; $('#trSearch').value = ''; renderTrend(); });
   render(); showLocalNote();
