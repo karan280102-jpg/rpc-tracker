@@ -283,6 +283,8 @@ body:not(.v-rs) .rsv { display: none !important; }
 #rsTable td.c .p.ok { color: #7fdcb6; font-weight: 500; }
 #trTable tr.zrow td.item { color: var(--muted); }
 #trTable tr.zrow td.tot { color: var(--red); }
+:is(#trTable) td.psp { color: #9cc3f2; opacity: .8; font-size: .92em; } :is(#trTable) th.psp { font-size: .9em; }
+td .psplit, td.pdy0 .psplit { display: block; font-size: 10.5px; font-weight: 500; color: var(--dim); white-space: nowrap; }
 #trTable td.rt, #trTable th.rt { color: var(--gold-2); } #trTable td.rt sup { color: var(--dim); }
 #trDrawer tr.hl td { background: rgba(226,184,84,.10); }
 #rsTable td.pq { color: var(--red); font-weight: 600; }
@@ -457,7 +459,7 @@ td .tag.bad { background: rgba(236,106,92,.14); color: var(--red); } td .tag.ex 
         <div><span>Covered</span><b data-k="pct">—</b></div>
       </div>
     </div>
-    <div class="k t-gold"><div class="l">Projection</div><div class="v"><span data-k="proj">—</span><small>kg</small></div><div class="s">Pendency <b data-k="pendency">—</b> kg</div></div>
+    <div class="k t-gold"><div class="l">Projection</div><div class="v"><span data-k="proj">—</span><small>kg</small></div><div class="s">Pendency <b data-k="pendency">—</b> kg<span id="kPendSplit"></span></div></div>
     <div class="k t-em k-sent"><div class="l">Sent to RPC</div><div class="v"><span data-k="sent">—</span><small>kg</small></div><div class="s" id="whSplit"><b data-k="receipts">—</b> receipts · <b data-k="vendors">—</b> vendors</div></div>
     <div class="k t-amb"><div class="l">Fulfilment</div><div class="v"><span data-k="pct">—</span></div><div class="s">vs projection · <b data-k="pctPend">—</b> vs pendency</div></div>
     <div class="k t-em"><div class="l">Fully covered</div><div class="v"><span data-k="itemsFull">—</span><small>/ <span data-k="items">—</span></small></div><div class="s">sent ≥ projection</div></div>
@@ -835,7 +837,7 @@ td .tag.bad { background: rgba(236,106,92,.14); color: var(--red); } td .tag.ex 
   /* ---------------- model ---------------- */
   function build(doc) {
     const proj = doc.projection || [], vend = doc.vendors || [], rc = doc.receipts || [], whs = doc.warehouses || [];
-    const items = proj.map((p, i) => ({ i, item: p[0], group: p[1] || 'Other', req: +p[2] || 0, extra: p[8] === 1, pendency: p[9] == null ? null : +p[9] || 0, inhand: p[3] == null ? null : Math.max((+p[3] || 0) - (+p[5] || 0), 0), inhandRaw: +p[3] || 0, nonuse: +p[5] || 0, known: p[4] !== 0, lastBefore: p[6] || null, others: p[7] || [],
+    const items = proj.map((p, i) => ({ i, item: p[0], group: p[1] || 'Other', req: +p[2] || 0, extra: p[8] === 1, pendency: p[9] == null ? null : +p[9] || 0, pI: p[10] == null ? null : +p[10] || 0, pK: p[11] == null ? null : +p[11] || 0, inhand: p[3] == null ? null : Math.max((+p[3] || 0) - (+p[5] || 0), 0), inhandRaw: +p[3] || 0, nonuse: +p[5] || 0, known: p[4] !== 0, lastBefore: p[6] || null, others: p[7] || [],
       sent: 0, value: 0, n: 0, vset: new Set(), min: null, max: null, last: null, rows: [], byWh: new Map() }));
     for (const r of rc) {
       const it = items[r[1]]; if (!it) continue;
@@ -881,7 +883,8 @@ td .tag.bad { background: rgba(236,106,92,.14); color: var(--red); } td .tag.ex 
       t.sent += it.sent; t.value += it.value; t.n += it.n;
       if (it.extra) { t.extraN++; t.extraQ += it.sent; }
       else {
-        t.items++; t.req += it.req; t.pending += it.pending; if (it.pendency != null) { t.pendency += it.pendency; t.hasPend = true; if (it.pendency > 0) t.pendCap += Math.min(it.sent, it.pendency); }
+        t.items++; t.req += it.req; t.pending += it.pending; if (it.pI != null || it.pK != null) { t.hasSplit = true; t.pI = (t.pI || 0) + (it.pI || 0); t.pK = (t.pK || 0) + (it.pK || 0); }
+        if (it.pendency != null) { t.pendency += it.pendency; t.hasPend = true; if (it.pendency > 0) t.pendCap += Math.min(it.sent, it.pendency); }
         if (it.status === 'Fulfilled') t.full++; else t.short++;
         if (it.status === 'Not started') t.zero++;
       }
@@ -985,7 +988,7 @@ td .tag.bad { background: rgba(236,106,92,.14); color: var(--red); } td .tag.ex 
   function renderKpis(items, doc) {
     const t = totals(items);
     const set = (k, v, f) => $$(`[data-k="${k}"]`).forEach(n => doc ? (f === 'txt' ? n.textContent = v : countTo(n, v, f)) : n.textContent = '—');
-    set('pending', t.pending, fmt.kg); set('pendency', t.hasPend ? t.pendency : null, fmt.kg); set('proj', t.req, fmt.kg); set('sent', t.sent, fmt.kg);
+    set('pending', t.pending, fmt.kg); set('pendency', t.hasPend ? t.pendency : null, fmt.kg); { const ks = $('#kPendSplit'); if (ks) ks.textContent = t.hasSplit ? ` (Indore ${fmt.kg(t.pI)} · Kundli ${fmt.kg(t.pK)})` : ''; } set('proj', t.req, fmt.kg); set('sent', t.sent, fmt.kg);
     set('pct', t.pct, fmt.pct); set('pctPend', t.pctPend, fmt.pct); set('items', t.items, fmt.int); set('itemsShort', t.short, fmt.int);
     set('itemsFull', t.full, fmt.int); set('itemsZero', t.zero, fmt.int); set('value', t.value, fmt.inr);
     set('avgRate', t.rate, fmt.rs); set('receipts', t.n, fmt.int); set('vendors', t.vendors, fmt.int);
@@ -1038,12 +1041,13 @@ td .tag.bad { background: rgba(236,106,92,.14); color: var(--red); } td .tag.ex 
       const tr = el('tr', total ? 'total' : 'click ' + (t.pending <= 0 ? 'ok' : t.sent > 0 ? 'warn' : 'bad') + (S.group === g ? ' sel' : ''));
       if (!total) { tr.dataset.g = g; tr.tabIndex = 0; }
       tr.append(el('td', 'b', total ? 'All groups' : g),
-        el('td', 'n', fmt.kg(t.req)), el('td', 'n pdy', t.hasPend ? fmt.kg(t.pendency) : '–'), el('td', 'n', fmt.kg(t.sent)),
+        el('td', 'n', fmt.kg(t.req)), pendSplit(el('td', 'n pdy', t.hasPend ? fmt.kg(t.pendency) : '–'), t.hasSplit ? t.pI : null, t.hasSplit ? t.pK : null), el('td', 'n', fmt.kg(t.sent)),
         pctCell(t.pct), t.pendency > 0 ? pctCell(t.pctPend) : el('td', 'n m', '–'));
       return tr;
     };
     body.replaceChildren(...rows.map(r => mk(r.g, r.t, false)), mk('All', totals(all), true));
   }
+  function pendSplit(td, pI, pK) { if (pI == null && pK == null) return td; td.title = 'Indore ' + fmt.kg(pI || 0) + ' kg · Kundli ' + fmt.kg(pK || 0) + ' kg'; td.append(el('small', 'psplit', 'I ' + fmt.kg(pI || 0) + ' · K ' + fmt.kg(pK || 0))); return td; }
   function pctCell(v) { const td = el('td', 'n'); td.append(el('span', 'pct ' + pctTone(v), fmt.pct(v))); return td; }
   function emptyRow(n, t) { const tr = el('tr'); const td = el('td', 'empty', t); td.colSpan = n; tr.append(td); return tr; }
 
@@ -1069,7 +1073,7 @@ td .tag.bad { background: rgba(236,106,92,.14); color: var(--red); } td .tag.ex 
       if (i.reasons) { sm.append(' · '); sm.append(el('span', 'why ' + i.reasons[0][0], 'Why 0: ' + i.reasons[0][1])); }
       name.append(sm);
       const st = el('td'); st.append(el('span', 'pill ' + tone(i.status), i.status));
-      tr.append(name, el('td', 'n b' + (i.extra ? ' m' : ''), i.extra ? '–' : fmt.kg(i.req)), el('td', 'n pdy' + (i.pendency ? '' : ' m'), i.pendency == null ? '–' : fmt.kg(i.pendency)), el('td', 'n m hs', i.inhand == null ? '–' : fmt.kg(i.inhand)),
+      tr.append(name, el('td', 'n b' + (i.extra ? ' m' : ''), i.extra ? '–' : fmt.kg(i.req)), pendSplit(el('td', 'n pdy' + (i.pendency ? '' : ' m'), i.pendency == null ? '–' : fmt.kg(i.pendency)), i.pI, i.pK), el('td', 'n m hs', i.inhand == null ? '–' : fmt.kg(i.inhand)),
         el('td', 'n hs' + (i.nonuse > 0 ? ' nu' : ' m'), i.nonuse > 0 ? fmt.kg(i.nonuse) : '–'), el('td', 'n', fmt.kg(i.sent)),
         i.extra ? el('td', 'n m', '–') : el('td', 'n pend' + (i.pending > 0 ? '' : ' zero'), fmt.kg(i.pending)),
         pctCell(i.pct), i.pendency > 0 ? pctCell(i.pctPend) : el('td', 'n m', '–'), el('td', 'n rate', i.rate == null ? '—' : fmt.r2(i.rate)), el('td', 'n m hs', fmt.kg(i.value)),
@@ -1217,8 +1221,8 @@ td .tag.bad { background: rgba(236,106,92,.14); color: var(--red); } td .tag.ex 
       : [emptyRow(8, 'Nothing pending and no extra given on this item’s MRs.')]));
   }
   /* ---------------- Daily trend ---------------- */
-  const TR_WH = ['BRG RPC', 'RPC Indore', 'RPC Kundli'];
-  const whCat = w => /brg/i.test(w) ? 'BRG RPC' : /kundli/i.test(w) ? 'RPC Kundli' : /indore/i.test(w) ? 'RPC Indore' : (w || 'RPC Indore');
+  const TR_WH = ['BRG RPC', 'RPC Indore', 'RPC Kundli', 'RPC Defodil'];
+  const whCat = w => /brg/i.test(w) ? 'BRG RPC' : /defodil/i.test(w) ? 'RPC Defodil' : /kundli/i.test(w) ? 'RPC Kundli' : /indore/i.test(w) ? 'RPC Indore' : (w || 'RPC Indore');
   const DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
   const dayLbl = iso => { const [y, m, d] = iso.split('-'); return { d: +d + ' ' + MONTHS[+m - 1], w: DOW[new Date(+y, +m - 1, +d).getDay()] }; };
   function trData(doc) {
@@ -1227,7 +1231,7 @@ td .tag.bad { background: rgba(236,106,92,.14); color: var(--red); } td .tag.ex 
     if (doc.trendAll) {
       const pm = new Map(proj.map(p => [norm(p[0]), p]));
       doc.trendAll.forEach(r => { const q = +r[3] || 0; if (q <= 0) return; const p = pm.get(norm(r[1]));
-        out.push({ date: r[0], item: p ? p[0] : r[1], group: (p && p[1]) || r[2] || 'Other', pend: p && p[9] != null ? +p[9] || 0 : null, ih: p && p[3] != null ? Math.max((+p[3] || 0) - (+p[5] || 0), 0) : null, qty: q, wh: whCat(r[4] || ''), whFull: r[4] || '', vno: r[5], rate: +r[6] || 0 }); });
+        out.push({ date: r[0], item: p ? p[0] : r[1], group: (p && p[1]) || r[2] || 'Other', pend: p && p[9] != null ? +p[9] || 0 : null, pI: p && p[10] != null ? +p[10] : null, pK: p && p[11] != null ? +p[11] : null, ih: p && p[3] != null ? Math.max((+p[3] || 0) - (+p[5] || 0), 0) : null, qty: q, wh: whCat(r[4] || ''), whFull: r[4] || '', vno: r[5], rate: +r[6] || 0 }); });
       return out;
     }
     (doc.receipts || []).forEach(r => { const p = proj[r[1]]; if (!p) return; const q = +r[2] || 0; if (q <= 0) return;
@@ -1292,9 +1296,9 @@ td .tag.bad { background: rgba(236,106,92,.14); color: var(--red); } td .tag.ex 
          st(fmt.kg(tot / days.length), null, 'kg avg per day'), sep(), st(dayLbl(top).d, 'gd', 'busiest · ' + fmt.kg(dayTot.get(top)) + ' kg'), sep(), st(fmt.int(itemSet.size), null, 'items')]) : []));
     // table
     const head = $('#trHead'), body = $('#trBody');
-    const by = new Map(); view.forEach(r => { if (!by.has(r.item)) by.set(r.item, { item: r.item, group: r.group, pend: r.pend, ih: r.ih, tot: 0, d: new Map(), w: new Map(), n: 0 }); const o = by.get(r.item); o.tot += r.qty; o.n++; if (r.rate > 0) { o.rq = (o.rq || 0) + r.qty; o.rv = (o.rv || 0) + r.qty * r.rate; (o.rates = o.rates || new Set()).add(r.rate); } o.d.set(r.date, (o.d.get(r.date) || 0) + r.qty); o.w.set(r.wh, (o.w.get(r.wh) || 0) + r.qty); });
+    const by = new Map(); view.forEach(r => { if (!by.has(r.item)) by.set(r.item, { item: r.item, group: r.group, pend: r.pend, pI: r.pI, pK: r.pK, ih: r.ih, tot: 0, d: new Map(), w: new Map(), n: 0 }); const o = by.get(r.item); o.tot += r.qty; o.n++; if (r.rate > 0) { o.rq = (o.rq || 0) + r.qty; o.rv = (o.rv || 0) + r.qty * r.rate; (o.rates = o.rates || new Set()).add(r.rate); } o.d.set(r.date, (o.d.get(r.date) || 0) + r.qty); o.w.set(r.wh, (o.w.get(r.wh) || 0) + r.qty); });
     if (!S.trDay) zeroP.filter(p => (S.trGroup === 'All' || (p[1] || 'Other') === S.trGroup) && (!q || p[0].toLowerCase().includes(q) || String(p[1] || '').toLowerCase().includes(q)))
-      .forEach(p => { if (!by.has(p[0])) by.set(p[0], { item: p[0], group: p[1] || 'Other', pend: p[9] == null ? null : +p[9] || 0, ih: p[3] == null ? null : Math.max((+p[3] || 0) - (+p[5] || 0), 0), tot: 0, d: new Map(), w: new Map(), n: 0, zero: true }); });
+      .forEach(p => { if (!by.has(p[0])) by.set(p[0], { item: p[0], group: p[1] || 'Other', pend: p[9] == null ? null : +p[9] || 0, pI: p[10] == null ? null : +p[10], pK: p[11] == null ? null : +p[11], ih: p[3] == null ? null : Math.max((+p[3] || 0) - (+p[5] || 0), 0), tot: 0, d: new Map(), w: new Map(), n: 0, zero: true }); });
     const items = [...by.values()].sort((a, b) => (S.trSort === 'pend' ? ((b.pend ?? -1) - (a.pend ?? -1)) || b.tot - a.tot : b.tot - a.tot || (b.pend ?? -1) - (a.pend ?? -1)) || a.item.localeCompare(b.item));
     $$('#trSort button').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.s === S.trSort)));
     const th = (txt, cls) => { const h = el('th', cls); h.append(el('span', null, txt)); return h; };
@@ -1302,15 +1306,15 @@ td .tag.bad { background: rgba(236,106,92,.14); color: var(--red); } td .tag.ex 
     if (!S.trDay) {
       $('#trIdx').textContent = 'Daily trend · Item × day'; $('#trH').textContent = 'Quantity sent by day';
       $('#trNote').textContent = 'All quantities in kg · Only days with a dispatch are shown · Click a date heading to see only that day';
-      const pc = o => el('td', 'n pdy0', o.pend == null ? '–' : fmt.kg(o.pend)); const ic = o => el('td', 'n ih pdy', o.ih == null ? '–' : fmt.kg(o.ih)); const pendTot = items.reduce((a, o) => a + (o.pend || 0), 0), ihTot = items.reduce((a, o) => a + (o.ih || 0), 0);
-      const hr = el('tr'); const ts = th('Total' + (S.trSort === 'tot' ? ' ↓' : ''), 'n tot dc'); ts.dataset.s = 'tot'; ts.title = 'Sort by total qty, highest first'; const ps = th('Pendency' + (S.trSort === 'pend' ? ' ↓' : ''), 'n dc'); ps.dataset.s = 'pend'; ps.title = 'Sort by pendency, highest first';
+      const hasSp = items.some(o => o.pI != null || o.pK != null); const pc = o => [el('td', 'n pdy0', o.pend == null ? '–' : fmt.kg(o.pend)), ...(hasSp ? [el('td', 'n psp', o.pI == null ? '–' : fmt.kg(o.pI)), el('td', 'n psp', o.pK == null ? '–' : fmt.kg(o.pK))] : [])]; const ic = o => el('td', 'n ih pdy', o.ih == null ? '–' : fmt.kg(o.ih)); const pendTot = items.reduce((a, o) => a + (o.pend || 0), 0), ihTot = items.reduce((a, o) => a + (o.ih || 0), 0);
+      const hr = el('tr'); const ts = th('Total' + (S.trSort === 'tot' ? ' ↓' : ''), 'n tot dc'); ts.dataset.s = 'tot'; ts.title = 'Sort by total qty, highest first'; const ps = th('Pendency' + (S.trSort === 'pend' ? ' ↓' : ''), 'n dc'); const spH = hasSp ? [th('Pend. Indore', 'n psp'), th('Pend. Kundli', 'n psp')] : []; ps.dataset.s = 'pend'; ps.title = 'Sort by pendency, highest first';
       const ih = th('In-hand usable', 'n pdy'); ih.title = 'Current in-hand minus non-usable, from the Projection sheet';
-      hr.append(th('Item', 'first'), ts, ps, ih);
+      hr.append(th('Item', 'first'), ts, ps, ...spH, ih);
       days.forEach(d => { const h = th(dayLbl(d).d, 'n dc'); h.dataset.d = d; h.title = dayLbl(d).w + ', ' + fmt.date(d) + ' · click to see only this day'; hr.append(h); });
       head.replaceChildren(hr);
-      const trs = items.map(o => { const tr = el('tr'); const td = el('td', 'item', o.item); td.title = o.group + (o.zero ? ' · nothing sent to RPC this month' : ' · click to see each receipt with date, qty and rate'); if (o.zero) { tr.classList.add('zrow'); } else { tr.classList.add('click'); tr.dataset.item = o.item; tr.tabIndex = 0; } tr.append(td, el('td', 'n tot', fmt.kg(o.tot)), pc(o), ic(o));
+      const trs = items.map(o => { const tr = el('tr'); const td = el('td', 'item', o.item); td.title = o.group + (o.zero ? ' · nothing sent to RPC this month' : ' · click to see each receipt with date, qty and rate'); if (o.zero) { tr.classList.add('zrow'); } else { tr.classList.add('click'); tr.dataset.item = o.item; tr.tabIndex = 0; } tr.append(td, el('td', 'n tot', fmt.kg(o.tot)), ...pc(o), ic(o));
         days.forEach(d => { const v = o.d.get(d); tr.append(el('td', 'n' + (v ? '' : ' z'), v ? fmt.kg(v) : '·')); }); return tr; });
-      const tt = el('tr', 'total'); tt.append(el('td', 'item b', 'Total · ' + items.length + ' items'), el('td', 'n tot', fmt.kg(tot)), el('td', 'n pdy0', fmt.kg(pendTot)), el('td', 'n ih pdy', fmt.kg(ihTot))); days.forEach(d => tt.append(el('td', 'n', fmt.kg(dayTot.get(d)))));
+      const tt = el('tr', 'total'); tt.append(el('td', 'item b', 'Total · ' + items.length + ' items'), el('td', 'n tot', fmt.kg(tot)), el('td', 'n pdy0', fmt.kg(pendTot)), ...(hasSp ? [el('td', 'n psp', fmt.kg(items.reduce((a, o) => a + (o.pI || 0), 0))), el('td', 'n psp', fmt.kg(items.reduce((a, o) => a + (o.pK || 0), 0)))] : []), el('td', 'n ih pdy', fmt.kg(ihTot))); days.forEach(d => tt.append(el('td', 'n', fmt.kg(dayTot.get(d)))));
       body.replaceChildren(...trs, tt);
     } else {
       const L = dayLbl(S.trDay);
@@ -1318,11 +1322,11 @@ td .tag.bad { background: rgba(236,106,92,.14); color: var(--red); } td .tag.ex 
       $('#trNote').textContent = 'All quantities in kg · Click the date button above to go back to all days';
       const wcols = (S.trWh === 'All' ? whs : [S.trWh]).filter(w => view.some(r => r.wh === w));
       const pendTot = items.reduce((a, o) => a + (o.pend || 0), 0), ihTot = items.reduce((a, o) => a + (o.ih || 0), 0);
-      const hr = el('tr'); hr.append(th('Item', 'first'), th('Item group'), th('Total', 'n tot'), th('Rate (₹/kg)', 'n rt'), th('Pendency', 'n'), th('In-hand usable', 'n pdy'), ...wcols.map(w => th(w, 'n')), th('Receipts', 'n')); head.replaceChildren(hr);
+      const hr = el('tr'); hr.append(th('Item', 'first'), th('Item group'), th('Total', 'n tot'), th('Rate (₹/kg)', 'n rt'), th('Pendency', 'n'), ...(items.some(o => o.pI != null || o.pK != null) ? [th('Pend. Indore', 'n psp'), th('Pend. Kundli', 'n psp')] : []), th('In-hand usable', 'n pdy'), ...wcols.map(w => th(w, 'n')), th('Receipts', 'n')); head.replaceChildren(hr);
       const rateTd = o => { const td = el('td', 'n rt', o.rq ? fmt.rt(o.rv / o.rq) : '–'); if (o.rates && o.rates.size > 1) { td.title = 'Weighted average of ' + [...o.rates].sort((a, b) => a - b).map(x => '₹' + fmt.rt(x)).join(', '); td.append(el('sup', null, '*')); } return td; };
-      const trs = items.map(o => { const tr = el('tr', 'click'); tr.dataset.item = o.item; tr.tabIndex = 0; tr.append(el('td', 'item', o.item), el('td', 'm', o.group), el('td', 'n tot', fmt.kg(o.tot)), rateTd(o), el('td', 'n pdy0', o.pend == null ? '–' : fmt.kg(o.pend)), el('td', 'n ih pdy', o.ih == null ? '–' : fmt.kg(o.ih)), ...wcols.map(w => { const v = o.w.get(w); return el('td', 'n' + (v ? '' : ' z'), v ? fmt.kg(v) : '·'); }), el('td', 'n m', fmt.int(o.n))); return tr; });
+      const trs = items.map(o => { const tr = el('tr', 'click'); tr.dataset.item = o.item; tr.tabIndex = 0; tr.append(el('td', 'item', o.item), el('td', 'm', o.group), el('td', 'n tot', fmt.kg(o.tot)), rateTd(o), el('td', 'n pdy0', o.pend == null ? '–' : fmt.kg(o.pend)), ...(items.some(x => x.pI != null || x.pK != null) ? [el('td', 'n psp', o.pI == null ? '–' : fmt.kg(o.pI)), el('td', 'n psp', o.pK == null ? '–' : fmt.kg(o.pK))] : []), el('td', 'n ih pdy', o.ih == null ? '–' : fmt.kg(o.ih)), ...wcols.map(w => { const v = o.w.get(w); return el('td', 'n' + (v ? '' : ' z'), v ? fmt.kg(v) : '·'); }), el('td', 'n m', fmt.int(o.n))); return tr; });
       const tt = el('tr', 'total'); const arq = items.reduce((a, o) => a + (o.rq || 0), 0), arv = items.reduce((a, o) => a + (o.rv || 0), 0);
-      tt.append(el('td', 'item b', 'Total · ' + items.length + ' items'), el('td'), el('td', 'n tot', fmt.kg(tot)), el('td', 'n rt', arq ? fmt.rt(arv / arq) : '–'), el('td', 'n pdy0', fmt.kg(pendTot)), el('td', 'n ih pdy', fmt.kg(ihTot)), ...wcols.map(w => el('td', 'n', fmt.kg(view.filter(r => r.wh === w).reduce((a, r) => a + r.qty, 0)))), el('td', 'n', fmt.int(view.length)));
+      tt.append(el('td', 'item b', 'Total · ' + items.length + ' items'), el('td'), el('td', 'n tot', fmt.kg(tot)), el('td', 'n rt', arq ? fmt.rt(arv / arq) : '–'), el('td', 'n pdy0', fmt.kg(pendTot)), ...(items.some(o => o.pI != null || o.pK != null) ? [el('td', 'n psp', fmt.kg(items.reduce((a, o) => a + (o.pI || 0), 0))), el('td', 'n psp', fmt.kg(items.reduce((a, o) => a + (o.pK || 0), 0)))] : []), el('td', 'n ih pdy', fmt.kg(ihTot)), ...wcols.map(w => el('td', 'n', fmt.kg(view.filter(r => r.wh === w).reduce((a, r) => a + r.qty, 0)))), el('td', 'n', fmt.int(view.length)));
       body.replaceChildren(...trs, tt);
     }
     $('#trFoot').textContent = `${items.length} item${items.length === 1 ? '' : 's'} · ${S.trDay ? fmt.date(S.trDay) : days.length + ' dispatch days · ' + (S.trMonth === 'All' ? 'all months' : fmt.monthLabel(S.trMonth))}${S.trWh !== 'All' ? ' · ' + S.trWh : ''}${S.trGroup !== 'All' ? ' · ' + S.trGroup : ''}`;
@@ -1346,11 +1350,11 @@ td .tag.bad { background: rgba(236,106,92,.14); color: var(--red); } td .tag.ex 
     const sel = trData(doc).filter(r => (S.trMonth === 'All' || r.date.slice(0, 7) === S.trMonth) && (S.trWh === 'All' || r.wh === S.trWh) && (S.trGroup === 'All' || r.group === S.trGroup) && (!q || r.item.toLowerCase().includes(q)) && (!S.trDay || r.date === S.trDay));
     if (!sel.length) { toast('Nothing to download for these filters.'); return; }
     const days = [...new Set(sel.map(r => r.date))].sort().reverse();
-    const by = new Map(); sel.forEach(r => { if (!by.has(r.item)) by.set(r.item, { 'Item': r.item, 'Item group': r.group, 'Pendency (kg)': r.pend == null ? null : Math.round(r.pend), 'In-hand usable (kg)': r.ih == null ? null : Math.round(r.ih) }); const o = by.get(r.item); const k = fmt.date(r.date); o[k] = (o[k] || 0) + r.qty; });
+    const by = new Map(); sel.forEach(r => { if (!by.has(r.item)) by.set(r.item, { 'Item': r.item, 'Item group': r.group, 'Pendency (kg)': r.pend == null ? null : Math.round(r.pend), 'Pendency Indore (kg)': r.pI == null ? null : Math.round(r.pI), 'Pendency Kundli (kg)': r.pK == null ? null : Math.round(r.pK), 'In-hand usable (kg)': r.ih == null ? null : Math.round(r.ih) }); const o = by.get(r.item); const k = fmt.date(r.date); o[k] = (o[k] || 0) + r.qty; });
     const rows = [...by.values()].map(o => { let t = 0; days.forEach(d => { const k = fmt.date(d); if (o[k]) { o[k] = Math.round(o[k]); t += o[k]; } }); o['Total (kg)'] = t; return o; }).sort((a, b) => S.trSort === 'pend' ? (b['Pendency (kg)'] ?? -1) - (a['Pendency (kg)'] ?? -1) : b['Total (kg)'] - a['Total (kg)']);
     const det = sel.slice().sort((a, b) => a.date.localeCompare(b.date) || a.item.localeCompare(b.item)).map(r => ({ 'Date': r.date, 'Item': r.item, 'Item group': r.group, 'Warehouse': r.wh, 'Voucher #': r.vno, 'Qty (kg)': Math.round(r.qty * 100) / 100 }));
     const wb = XLSX.utils.book_new();
-    const ws1 = XLSX.utils.json_to_sheet(rows, { header: ['Item', 'Item group', 'Total (kg)', 'Pendency (kg)', 'In-hand usable (kg)', ...days.map(fmt.date)] }); ws1['!cols'] = [{ wch: 60 }, { wch: 16 }, { wch: 11 }, { wch: 13 }, { wch: 17 }, ...days.map(() => ({ wch: 11 }))];
+    const ws1 = XLSX.utils.json_to_sheet(rows, { header: ['Item', 'Item group', 'Total (kg)', 'Pendency (kg)', 'Pendency Indore (kg)', 'Pendency Kundli (kg)', 'In-hand usable (kg)', ...days.map(fmt.date)] }); ws1['!cols'] = [{ wch: 60 }, { wch: 16 }, { wch: 11 }, { wch: 13 }, { wch: 17 }, { wch: 17 }, { wch: 17 }, ...days.map(() => ({ wch: 11 }))];
     XLSX.utils.book_append_sheet(wb, ws1, 'Daily trend');
     const ws2 = XLSX.utils.json_to_sheet(det); ws2['!cols'] = [11, 60, 16, 12, 15, 10].map(w => ({ wch: w })); XLSX.utils.book_append_sheet(wb, ws2, 'Receipts');
     const name = `RPC_Daily_Trend_${S.trDay || doc.key}${S.trWh !== 'All' ? '_' + S.trWh.replace(/\W+/g, '_') : ''}.xlsx`;
@@ -1525,7 +1529,7 @@ td .tag.bad { background: rgba(236,106,92,.14); color: var(--red); } td .tag.ex 
     $('#dTitle').textContent = it.item;
     const fact = (l, v, c) => { const d = el('div'); d.append(el('span', null, l), el('b', c || null, v)); return d; };
     $('#dFacts').replaceChildren(
-      fact('Projection', it.extra ? 'Not in projection' : fmt.kg(it.req) + ' kg'), fact('Pendency', it.pendency == null ? '—' : fmt.kg(it.pendency) + ' kg'), fact('Sent to RPC', fmt.kg(it.sent) + ' kg', it.sent > 0 ? 'g' : 'r'),
+      fact('Projection', it.extra ? 'Not in projection' : fmt.kg(it.req) + ' kg'), fact('Pendency', it.pendency == null ? '—' : fmt.kg(it.pendency) + ' kg' + (it.pI != null || it.pK != null ? ` (Indore ${fmt.kg(it.pI || 0)} · Kundli ${fmt.kg(it.pK || 0)})` : '')), fact('Sent to RPC', fmt.kg(it.sent) + ' kg', it.sent > 0 ? 'g' : 'r'),
       fact('Pending', fmt.kg(it.pending) + ' kg', it.pending > 0 ? 'r' : 'g'), fact('Fulfilled', fmt.pct(it.pct)),
       fact('Avg rate / kg', fmt.rs(it.rate), 'y'), fact('Lowest rate', fmt.rs(it.min)), fact('Highest rate', fmt.rs(it.max)),
       fact('In-hand usable', it.inhand == null ? '—' : fmt.kg(it.inhand) + ' kg'), fact('Non-usable', fmt.kg(it.nonuse) + ' kg'), fact('Excess', fmt.kg(it.excess) + ' kg', it.excess > 0 ? 'g' : null), fact('Receipts', fmt.int(it.n)));
@@ -1639,7 +1643,7 @@ td .tag.bad { background: rgba(236,106,92,.14); color: var(--red); } td .tag.ex 
     if (!ledgers.length) throw new Error('Could not find the RPC ledger. It needs columns such as Date, Item Name and In Qty.');
     // projection
     const ph = Object.keys(projRows[0]);
-    const cItem = findCol(ph, /^item name$/, /^item$/, /item/), cReq = findCol(ph, /req/, /projection/, /required/), cHand = findCol(ph, /in.?hand/, /stock/, /balance/), cPend = findCol(ph, /pendency/, /pending po/, /^pending$/), cPGroup = findCol(ph, /^item group$/, /^group$/);
+    const cItem = findCol(ph, /^item name$/, /^item$/, /item/), cReq = findCol(ph, /req/, /projection/, /required/), cHand = findCol(ph, /in.?hand/, /stock/, /balance/), cPendI = findCol(ph, /pendency.*indore/, /indore.*pendency/), cPendK = findCol(ph, /pendency.*kundli/, /kundli.*pendency/), cPend = findCol(ph, /^(total )?pendency$/, /^pending po$/, /^pending$/) || ((cPendI || cPendK) ? null : findCol(ph, /pendency/)), cPGroup = findCol(ph, /^item group$/, /^group$/);
     const mm = String(cReq).match(/jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec/i);
     const projMonth = mm ? MONTHS.findIndex(x => x.toLowerCase() === mm[0].toLowerCase()) + 1 : null;
     const proj = [];
@@ -1647,7 +1651,7 @@ td .tag.bad { background: rgba(236,106,92,.14); color: var(--red); } td .tag.ex 
     for (const r of projRows) {
       const item = String(r[cItem] ?? '').trim(); if (!item || ignored(item)) continue;
       const k = norm(item); if (seenP.has(k)) continue; seenP.add(k);
-      proj.push({ item, k, group: cPGroup && r[cPGroup] ? String(r[cPGroup]).trim() : '', req: num(r[cReq]), inhand: cHand ? num(r[cHand]) : 0, pend: cPend ? num(r[cPend]) : null });
+      proj.push({ item, k, group: cPGroup && r[cPGroup] ? String(r[cPGroup]).trim() : '', req: num(r[cReq]), inhand: cHand ? num(r[cHand]) : 0, pI: cPendI ? num(r[cPendI]) : null, pK: cPendK ? num(r[cPendK]) : null, pend: cPend ? num(r[cPend]) : (cPendI || cPendK) ? (cPendI ? num(r[cPendI]) : 0) + (cPendK ? num(r[cPendK]) : 0) : null });
     }
     // ledger: prefer a sheet whose name mentions RPC
     const rpc = ledgers.find(l => /rpc/i.test(l.name));
@@ -1727,7 +1731,7 @@ td .tag.bad { background: rgba(236,106,92,.14); color: var(--red); } td .tag.ex 
         const ow = new Map();
         for (const r of (P.otherRecs || [])) if (r.k === p.k && r.d.slice(0, 7) === key) ow.set(r.wh, (ow.get(r.wh) || 0) + r.q);
         const others = [...ow].sort((a, b) => b[1] - a[1]).slice(0, 4).map(([w, q]) => [w, Math.round(q)]);
-        return [p.item, p.group || P.groupMap.get(p.k) || guessGroup(p.item), p.req, p.inhand, P.names.has(p.k) ? 1 : 0, Math.round((P.nonUse.get(p.k) || 0) * 1000) / 1000, last, others, p.extra ? 1 : 0, p.pend == null ? null : Math.round(p.pend * 100) / 100];
+        return [p.item, p.group || P.groupMap.get(p.k) || guessGroup(p.item), p.req, p.inhand, P.names.has(p.k) ? 1 : 0, Math.round((P.nonUse.get(p.k) || 0) * 1000) / 1000, last, others, p.extra ? 1 : 0, p.pend == null ? null : Math.round(p.pend * 100) / 100, p.pI == null ? null : Math.round(p.pI * 100) / 100, p.pK == null ? null : Math.round(p.pK * 100) / 100];
       }),
       ledgerStart: P.recs.reduce((m, r) => !m || r.d < m ? r.d : m, ''),
       nonUseSheet: P.nonUseSheet || '',
@@ -1824,12 +1828,12 @@ td .tag.bad { background: rgba(236,106,92,.14); color: var(--red); } td .tag.ex 
     if (typeof XLSX === 'undefined') { toast('The Excel tool needs an internet connection. Check it and press Refresh.'); return; }
     const items = build(doc).filter(i => S.group === 'All' || i.group === S.group);
     const R = v => v == null ? null : Math.round(v);
-    const itemRows = items.map(i => ({ 'Item': i.item, 'Item group': i.group, 'Projection (kg)': i.extra ? null : R(i.req), 'Pendency (kg)': i.pendency == null ? null : R(i.pendency), 'In-hand usable (kg)': R(i.inhand), 'Non-usable (kg)': R(i.nonuse), 'Sent to RPC (kg)': R(i.sent),
+    const itemRows = items.map(i => ({ 'Item': i.item, 'Item group': i.group, 'Projection (kg)': i.extra ? null : R(i.req), 'Pendency (kg)': i.pendency == null ? null : R(i.pendency), 'Pendency Indore (kg)': i.pI == null ? null : R(i.pI), 'Pendency Kundli (kg)': i.pK == null ? null : R(i.pK), 'In-hand usable (kg)': R(i.inhand), 'Non-usable (kg)': R(i.nonuse), 'Sent to RPC (kg)': R(i.sent),
       'Pending vs projection (kg)': i.extra ? null : R(i.pending), 'Fulfilled vs projection %': i.pct == null ? null : Math.round(i.pct * 1000) / 10, 'Fulfilled vs pendency %': i.pctPend == null ? null : Math.round(i.pctPend * 1000) / 10, 'Avg rate (₹/kg)': R(i.rate),
       'Lowest rate': R(i.min), 'Highest rate': R(i.max), 'Value (₹)': R(i.value), 'Receipts': i.n, 'Vendors': i.vendors, 'Status': i.status, 'Excess (kg)': R(i.excess) }))
       .sort((a, b) => b['Sent to RPC (kg)'] - a['Sent to RPC (kg)']);
     const by = new Map(); items.forEach(i => { if (!by.has(i.group)) by.set(i.group, []); by.get(i.group).push(i); });
-    const grpRows = [...by].map(([g, its]) => { const t = totals(its); return { 'Item group': g, 'Projection (kg)': R(t.req), 'Pendency (kg)': t.hasPend ? R(t.pendency) : null, 'Sent to RPC (kg)': R(t.sent), 'Fulfilled vs projection %': t.pct == null ? null : Math.round(t.pct * 1000) / 10, 'Fulfilled vs pendency %': t.pctPend == null ? null : Math.round(t.pctPend * 1000) / 10, 'Avg rate (₹/kg)': R(t.rate), 'Value (₹)': Math.round(t.value) }; })
+    const grpRows = [...by].map(([g, its]) => { const t = totals(its); return { 'Item group': g, 'Projection (kg)': R(t.req), 'Pendency (kg)': t.hasPend ? R(t.pendency) : null, 'Pendency Indore (kg)': t.hasSplit ? R(t.pI) : null, 'Pendency Kundli (kg)': t.hasSplit ? R(t.pK) : null, 'Sent to RPC (kg)': R(t.sent), 'Fulfilled vs projection %': t.pct == null ? null : Math.round(t.pct * 1000) / 10, 'Fulfilled vs pendency %': t.pctPend == null ? null : Math.round(t.pctPend * 1000) / 10, 'Avg rate (₹/kg)': R(t.rate), 'Value (₹)': Math.round(t.value) }; })
       .sort((a, b) => b['Sent to RPC (kg)'] - a['Sent to RPC (kg)']);
     const rc = []; items.forEach(i => i.rows.forEach(r => rc.push({ 'Date': r.date, 'Item': i.item, 'Item group': i.group, 'Voucher #': r.vno, 'Type': r.vtype, 'Vendor': r.vendor, 'Batch': r.batch, 'Warehouse': r.wh, 'Qty (kg)': R(r.qty), 'Rate (₹/kg)': R(r.rate), 'Value (₹)': R(r.qty * r.rate) })));
     rc.sort((a, b) => a.Date < b.Date ? 1 : -1);
