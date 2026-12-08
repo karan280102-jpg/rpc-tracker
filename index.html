@@ -1256,7 +1256,6 @@ td .tag.bad { background: rgba(236,106,92,.14); color: var(--red); } td .tag.ex 
     const gq = new Map(); inWh.forEach(r => gq.set(r.group, (gq.get(r.group) || 0) + r.qty));
     // projection items with nothing sent yet still belong in the list (All warehouses)
     const zeroP = (doc && S.trWh === 'All') ? (doc.projection || []).filter(p => !p[8] && !all.some(r => norm(r.item) === norm(p[0]))) : [];
-    zeroP.forEach(p => { const g = p[1] || 'Other'; if (!gq.has(g)) gq.set(g, 0); });
     const groups = [...gq.keys()].sort((a, b) => gq.get(b) - gq.get(a) || a.localeCompare(b));
     if (S.trGroup !== 'All' && !groups.includes(S.trGroup)) S.trGroup = 'All';
     $('#trGroups').replaceChildren(...['All', ...groups].map(g => { const b = el('button'); b.type = 'button'; b.dataset.g = g; b.setAttribute('aria-pressed', String(S.trGroup === g));
