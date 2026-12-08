@@ -1107,7 +1107,7 @@ td .tag.bad { background: rgba(236,106,92,.14); color: var(--red); } td .tag.ex 
     const aoa = tx2aoa(tx); if (!aoa.length) return null;
     const h = aoa[0].map(x => String(x).trim().toLowerCase());
     const col = (...names) => { for (const n of names) { const i = h.findIndex(x => x === n || x.startsWith(n)); if (i >= 0) return i; } return -1; };
-    const c = { g: col('group', 'item group'), item: col('item name', 'item'), no: col('mr number', 'mr no'), qty: col('mr qty'), date: col('mr date'), del: col('total delivered'), ex: col('extra'), pend: col('pending'), mon: col('month') };
+    const c = { loc: col('location', 'plant'), g: col('group', 'item group'), item: col('item name', 'item'), no: col('mr number', 'mr no'), qty: col('mr qty'), date: col('mr date'), del: col('total delivered'), ex: col('extra'), pend: col('pending'), mon: col('month') };
     if (c.item < 0 || c.no < 0 || c.pend < 0) return null;
     const rows = [];
     aoa.slice(1).forEach(r => {
@@ -1115,7 +1115,7 @@ td .tag.bad { background: rgba(236,106,92,.14); color: var(--red); } td .tag.ex 
       const g = c.g >= 0 ? String(r[c.g] || '').trim() : ''; if (MR_SKIP.test(g)) return;
       let mk = null; const mo = c.mon >= 0 ? monthOf(r[c.mon]) : null; if (mo) mk = `${mo[1]}-${String(mo[0]).padStart(2, '0')}`;
       const d = c.date >= 0 ? mrDate(r[c.date], mk) : null; if (!mk && d) mk = d.slice(0, 7);
-      rows.push([g || '—', item, no, num(r[c.qty]), d, c.del >= 0 ? num(r[c.del]) : 0, c.ex >= 0 ? num(r[c.ex]) : 0, num(r[c.pend]), mk]);
+      rows.push([g || '—', item, no, num(r[c.qty]), d, c.del >= 0 ? num(r[c.del]) : 0, c.ex >= 0 ? num(r[c.ex]) : 0, num(r[c.pend]), mk, c.loc >= 0 ? String(r[c.loc] || '').trim() : '']);
     });
     return { rows, updatedAt: new Date().toISOString() };
   }
@@ -1269,7 +1269,7 @@ td .tag.bad { background: rgba(236,106,92,.14); color: var(--red); } td .tag.ex 
     if (S.trDay && !dayTot.has(S.trDay)) S.trDay = null;
     // KPIs
     { const A = doc && doc.trendAudit, box = $('#trCheck'), btn = $('#trCheckBtn'); box.replaceChildren();
-      btn.hidden = !A; btn.classList.toggle('warn', !!(A && A.noDate)); btn.firstElementChild.textContent = A && A.noDate ? '⚠' : '✓';
+      btn.hidden = !A; const pf = doc && doc.pendFix && doc.pendFix.length; btn.classList.toggle('warn', !!(A && (A.noDate || pf))); btn.firstElementChild.textContent = A && (A.noDate || pf) ? '⚠' : '✓';
       if (A) {
         const inM = d => S.trMonth === 'All' || d.slice(0, 7) === S.trMonth;
         const rpcDays = new Set(allM.map(r => r.date));
@@ -1280,6 +1280,11 @@ td .tag.bad { background: rgba(236,106,92,.14); color: var(--red); } td .tag.ex 
         else ul.append(el('li', null, 'Every RPC receipt has a valid date and is counted.'));
         if (quiet.length) { const li = el('li', null, 'Days with entries but nothing sent to RPC (no column for these):'); const sub = el('ul');
           quiet.forEach(o => sub.append(el('li', null, `${dayLbl(o[0]).w}, ${dayLbl(o[0]).d}: ${o[1]} ${o[1] === 1 ? 'entry' : 'entries'}, ${fmt.kg(o[2])} kg → ${o[3].join(', ')}`))); li.append(sub); ul.append(li); }
+        if (doc.pendSource === 'MR') { const li = el('li', null, 'Pendency is taken from the MR sheet (open “Pending Qty.”, split by Location Indore / Kundli).');
+          if (doc.pendFix && doc.pendFix.length) { li.append(el('span', 'warn', ` ${doc.pendFix.length} item${doc.pendFix.length === 1 ? '' : 's'} differ from the Projection sheet’s Pendency columns:`)); const sub = el('ul');
+            doc.pendFix.forEach(f => sub.append(el('li', null, `${f[0]}: Projection sheet ${fmt.kg((f[1] || 0) + (f[2] || 0))} kg → MR ${fmt.kg((f[3] || 0) + (f[4] || 0))} kg` + (f[4] != null ? ` (Indore ${fmt.kg(f[3])} · Kundli ${fmt.kg(f[4])})` : '')))); li.append(sub); }
+          else li.append(' It matches the Projection sheet for every item.');
+          ul.append(li); }
         ul.append(el('li', null, 'Only RPC warehouses are counted (RPC Indore, RPC Kundli, BRG RPC). All quantities in kg. Click a date heading to see only that day.'));
         box.append(el('div', 'h', 'Data check'), ul);
       } }
@@ -2025,6 +2030,17 @@ td .tag.bad { background: rgba(236,106,92,.14); color: var(--red); } td .tag.ex 
     return null;
   }
 
+  // Pendency = open MR quantity (MR sheet "Pending Qty.") split by Location, so it can never drift from the MRs.
+  // The Projection sheet's own Pendency columns are compared and any difference is listed in Data check.
+  function applyMrPend(doc, mr) {
+    const I = new Map(), K = new Map(); const hasLoc = mr.rows.some(r => r[9]);
+    mr.rows.forEach(r => { if (!(r[7] > 0)) return; const k = norm(r[1]); const m = hasLoc && /kundli/i.test(r[9] || '') ? K : I; m.set(k, (m.get(k) || 0) + r[7]); });
+    const R2 = v => Math.round(v * 100) / 100; doc.pendFix = []; doc.pendSource = 'MR';
+    (doc.projection || []).forEach(p => { if (p[8]) return; const k = norm(p[0]); const i = R2(I.get(k) || 0), kk = R2(K.get(k) || 0);
+      if (hasLoc) { if (Math.abs((p[10] ?? 0) - i) > 0.5 || Math.abs((p[11] ?? 0) - kk) > 0.5) doc.pendFix.push([p[0], p[10] ?? 0, p[11] ?? 0, i, kk]); p[10] = i; p[11] = kk; p[9] = R2(i + kk); }
+      else { const tot = R2(i + kk); if (Math.abs((p[9] ?? 0) - tot) > 0.5) doc.pendFix.push([p[0], p[9] ?? 0, null, tot, null]); p[9] = tot; } });
+  }
+
   async function readSheet() {
     if (typeof XLSX === 'undefined') throw new Error('the Excel reader did not load (check internet)');
     const url = n => `https://docs.google.com/spreadsheets/d/${S.sheet.id}/gviz/tq?tqx=out:csv&headers=1&sheet=${encodeURIComponent(n)}&t=${Date.now()}`;
@@ -2060,6 +2076,7 @@ td .tag.bad { background: rgba(236,106,92,.14); color: var(--red); } td .tag.ex 
       doc.trendAudit = { rows: P.audit.rows, last: P.audit.last, noDate: P.audit.noDate, other: [...P.audit.other].map(([d, o]) => [d, o.n, Math.round(o.q), [...o.wh]]) };
       doc.trendAll = P.recs.map(r => { const g = pg.get(r.k); return [r.d, g ? g[0] : r.name, g ? g[1] : (P.groupMap.get(r.k) || guessGroup(r.name)), Math.round(r.q * 1000) / 1000, r.wh, r.vno, Math.round((r.rate || 0) * 100) / 100]; }); }
     doc.liveSheet = true; doc.source = 'Google Sheet'; doc.viaCopy = via; doc.__mr = P.__mr;
+    if (P.__mr && P.__mr.rows && P.__mr.rows.length) applyMrPend(doc, P.__mr);
     return doc;
   }
   const sig = d => [d.asOf, d.receipts.length, d.projection.length, Math.round(d.receipts.reduce((a, r) => a + r[2], 0)), Math.round(d.projection.reduce((a, p) => a + (+p[2] || 0) + (+p[9] || 0) + (+p[3] || 0), 0))].join('|');
