@@ -342,6 +342,7 @@ body:not(.v-tr) .tv { display: none !important; }
 .cpt .seg button .n { font-size: 10.5px; }
 .cpt #trReset, .cpt #rsReset { font-size: 0 !important; gap: 0; padding: 6px 8px !important; }
 .cpt #trReset svg, .cpt #rsReset svg { width: 15px; height: 15px; }
+#trBody tr.total td, #rsBody tr.total td { border-bottom: 1px solid var(--line-2); border-top: 0; }
 .chiprow { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 6px 0 0; }
 .chiprow .grpchips { display: contents; }
 .chiprow .sepv { width: 1px; height: 18px; background: var(--line-2); margin: 0 4px; }
@@ -1320,7 +1321,7 @@ td .tag.bad { background: rgba(236,106,92,.14); color: var(--red); } td .tag.ex 
       const trs = items.map(o => { const tr = el('tr'); const td = el('td', 'item', o.item); td.title = o.group + (o.zero ? ' · nothing sent to RPC this month' : ' · click to see each receipt with date, qty and rate'); if (o.zero) { tr.classList.add('zrow'); } else { tr.classList.add('click'); tr.dataset.item = o.item; tr.tabIndex = 0; } tr.append(td, el('td', 'n tot', fmt.kg(o.tot)), ...pc(o), ic(o));
         days.forEach(d => { const v = o.d.get(d); tr.append(el('td', 'n' + (v ? '' : ' z'), v ? fmt.kg(v) : '·')); }); return tr; });
       const tt = el('tr', 'total'); tt.append(el('td', 'item b', 'Total · ' + items.length + ' items'), el('td', 'n tot', fmt.kg(tot)), el('td', 'n pdy0', fmt.kg(pendTot)), ...(hasSp ? [el('td', 'n psp', fmt.kg(items.reduce((a, o) => a + (o.pI || 0), 0))), el('td', 'n psp', fmt.kg(items.reduce((a, o) => a + (o.pK || 0), 0)))] : []), el('td', 'n ih pdy', fmt.kg(ihTot))); days.forEach(d => tt.append(el('td', 'n', fmt.kg(dayTot.get(d)))));
-      body.replaceChildren(...trs, tt);
+      body.replaceChildren(tt, ...trs);
     } else {
       const L = dayLbl(S.trDay);
       $('#trIdx').textContent = 'Daily trend · ' + L.w + ', ' + fmt.date(S.trDay); $('#trH').textContent = 'Sent on ' + L.d;
@@ -1332,7 +1333,7 @@ td .tag.bad { background: rgba(236,106,92,.14); color: var(--red); } td .tag.ex 
       const trs = items.map(o => { const tr = el('tr', 'click'); tr.dataset.item = o.item; tr.tabIndex = 0; tr.append(el('td', 'item', o.item), el('td', 'm', o.group), el('td', 'n tot', fmt.kg(o.tot)), rateTd(o), el('td', 'n pdy0', o.pend == null ? '–' : fmt.kg(o.pend)), ...(items.some(x => x.pI != null || x.pK != null) ? [el('td', 'n psp', o.pI == null ? '–' : fmt.kg(o.pI)), el('td', 'n psp', o.pK == null ? '–' : fmt.kg(o.pK))] : []), el('td', 'n ih pdy', o.ih == null ? '–' : fmt.kg(o.ih)), ...wcols.map(w => { const v = o.w.get(w); return el('td', 'n' + (v ? '' : ' z'), v ? fmt.kg(v) : '·'); }), el('td', 'n m', fmt.int(o.n))); return tr; });
       const tt = el('tr', 'total'); const arq = items.reduce((a, o) => a + (o.rq || 0), 0), arv = items.reduce((a, o) => a + (o.rv || 0), 0);
       tt.append(el('td', 'item b', 'Total · ' + items.length + ' items'), el('td'), el('td', 'n tot', fmt.kg(tot)), el('td', 'n rt', arq ? fmt.rt(arv / arq) : '–'), el('td', 'n pdy0', fmt.kg(pendTot)), ...(items.some(o => o.pI != null || o.pK != null) ? [el('td', 'n psp', fmt.kg(items.reduce((a, o) => a + (o.pI || 0), 0))), el('td', 'n psp', fmt.kg(items.reduce((a, o) => a + (o.pK || 0), 0)))] : []), el('td', 'n ih pdy', fmt.kg(ihTot)), ...wcols.map(w => el('td', 'n', fmt.kg(view.filter(r => r.wh === w).reduce((a, r) => a + r.qty, 0)))), el('td', 'n', fmt.int(view.length)));
-      body.replaceChildren(...trs, tt);
+      body.replaceChildren(tt, ...trs);
     }
     $('#trFoot').textContent = `${items.length} item${items.length === 1 ? '' : 's'} · ${S.trDay ? fmt.date(S.trDay) : days.length + ' dispatch days · ' + (S.trMonth === 'All' ? 'all months' : fmt.monthLabel(S.trMonth))}${S.trWh !== 'All' ? ' · ' + S.trWh : ''}${S.trGroup !== 'All' ? ' · ' + S.trGroup : ''}`;
   }
@@ -1418,7 +1419,7 @@ td .tag.bad { background: rgba(236,106,92,.14); color: var(--red); } td .tag.ex 
       const trs = items.map(o => { const tr = el('tr', 'click'); tr.dataset.item = o.item; tr.tabIndex = 0; const td = el('td', 'item', o.item); td.title = o.group + ' · click to see every MR'; tr.append(td, el('td', 'n' + (o.p > 0 ? ' pq' : ' m'), o.p > 0 ? fmt.kg(o.p) : '0'), el('td', 'n mq lb2', fmt.kg(o.q)));
         days.forEach(d => tr.append(cell(o.d.get(d)))); return tr; });
       const tt = el('tr', 'total'); tt.append(el('td', 'item b', 'Total · ' + items.length + ' items'), el('td', 'n pq', fmt.kg(tp)), el('td', 'n mq lb2', fmt.kg(tq)));
-      days.forEach(d => tt.append(cell({ q: dq.get(d), p: dp.get(d), n: [] }))); body.replaceChildren(...trs, tt);
+      days.forEach(d => tt.append(cell({ q: dq.get(d), p: dp.get(d), n: [] }))); body.replaceChildren(tt, ...trs);
     } else {
       const L = dayLbl(S.rsDay); $('#rsIdx').textContent = 'MR raised · ' + L.w + ', ' + fmt.date(S.rsDay); $('#rsH').textContent = 'MRs raised on ' + L.d;
       const hr = el('tr'); hr.append(th('Item', 'first'), th('Item group'), th('MR number'), th('MR qty', 'n tot'), th('Delivered', 'n'), th('Pending', 'n pdy'), th('Extra given', 'n'), th('Status')); head.replaceChildren(hr);
@@ -1426,7 +1427,7 @@ td .tag.bad { background: rgba(236,106,92,.14); color: var(--red); } td .tag.ex 
       const trs = rows.map(r => { const tr = el('tr', 'click'); tr.dataset.item = r[1]; tr.tabIndex = 0; const s = el('td'); s.append(el('span', 'tag ' + (r[7] > 0 ? 'bad' : r[6] > 0 ? 'ex' : 'ok'), r[7] > 0 ? (r[5] > 0 ? 'Part delivered' : 'Not delivered') : r[6] > 0 ? 'Extra given' : 'Delivered'));
         tr.append(el('td', 'item', r[1]), el('td', 'm', r[0]), el('td', 'b', r[2]), el('td', 'n mq', fmt.kg(r[3])), el('td', 'n m', fmt.kg(r[5])), el('td', 'n pdy' + (r[7] > 0 ? ' pq' : ' m'), r[7] > 0 ? fmt.kg(r[7]) : '0'), el('td', 'n' + (r[6] > 0 ? ' mr-ex' : ' m'), r[6] > 0 ? fmt.kg(r[6]) : '–'), s); return tr; });
       const tt = el('tr', 'total'); tt.append(el('td', 'item b', 'Total · ' + rows.length + ' MR lines'), el('td'), el('td'), el('td', 'n mq', fmt.kg(tq)), el('td', 'n', fmt.kg(view.reduce((a, r) => a + r[5], 0))), el('td', 'n pdy pq', fmt.kg(tp)), el('td', 'n', fmt.kg(view.reduce((a, r) => a + Math.max(r[6], 0), 0))), el('td'));
-      body.replaceChildren(...trs, tt);
+      body.replaceChildren(tt, ...trs);
     }
     if ($('#rsZoomV')) { $('#rsTable').style.zoom = S.rsDay ? 1 : (S.rsZoom || 1); }
     $('#rsFoot').textContent = `${items.length} item${items.length === 1 ? '' : 's'} · ${S.rsDay ? fmt.date(S.rsDay) : days.length + ' MR dates'} · ${S.rsMonth === 'All' ? 'all months' : fmt.monthLabel(S.rsMonth)}${S.rsGroup !== 'All' ? ' · ' + S.rsGroup : ''}`;
