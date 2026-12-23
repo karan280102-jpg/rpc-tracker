@@ -359,6 +359,11 @@ body:not(.v-tr) .tv { display: none !important; }
 #trSec .sec-h { display: none; }
 #rsSec .sec-h .idx, #rsSec .sec-h h2 { display: none; }
 #rsSec .sec-h p { font-size: 11.5px; }
+.xloc { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); white-space: nowrap; } .xloc[hidden] { display: none; } .xloc input { accent-color: var(--gold); }
+body.rs-fifo .rs-grid-only { display: none !important; }
+#rsTable td.fo { color: var(--red); font-weight: 600; } #rsTable td.ff { color: #7fdcb6; font-weight: 600; }
+#rsTable td.fn { color: var(--muted); font-size: .92em; white-space: nowrap; }
+.fifo-ok { padding: 22px; text-align: center; color: #7fdcb6; font-weight: 600; }
 .trcheck[hidden] { display: none; }
 .trcheck { position: absolute; right: 0; top: calc(100% + 6px); z-index: 30; width: min(620px, 86vw); padding: 12px 14px; border-radius: 12px; background: var(--panel-2); border: 1px solid var(--line-2); box-shadow: 0 14px 34px rgba(0,0,0,.45); font-size: 12px; color: var(--muted); line-height: 1.55; }
 .trcheck ul { margin: 6px 0 0; padding-left: 16px; } .trcheck li { margin: 2px 0; }
@@ -590,14 +595,28 @@ td .tag.bad { background: rgba(236,106,92,.14); color: var(--red); } td .tag.ex 
 
   <section class="sec rsv cpt">
     <div class="tools" style="position:static">
-      <div class="tf"><label>Show in cells</label>
+      <div class="tf"><label>View</label>
+        <div class="seg" id="rsMode" role="group" aria-label="View">
+          <button type="button" data-m="grid" aria-pressed="true">Date grid</button>
+          <button type="button" data-m="fifo" aria-pressed="false">FIFO check <span class="n" id="rsFifoN"></span></button>
+        </div>
+      </div>
+      <div class="tf"><label>Location</label>
+        <div class="seg" id="rsLoc" role="group" aria-label="MR location">
+          <button type="button" data-l="All" aria-pressed="true">All</button>
+          <button type="button" data-l="Indore" aria-pressed="false">Indore</button>
+          <button type="button" data-l="Kundli" aria-pressed="false">Kundli</button>
+        </div>
+      </div>
+      <label class="xloc" id="rsXlocWrap" hidden><input type="checkbox" id="rsXloc"> Compare across Indore &amp; Kundli</label>
+      <div class="tf rs-grid-only"><label>Show in cells</label>
         <div class="seg" id="rsShow" role="group" aria-label="Show in cells">
           <button type="button" data-s="both" aria-pressed="true">MR qty + pending</button>
           <button type="button" data-s="qty" aria-pressed="false">MR qty</button>
           <button type="button" data-s="pend" aria-pressed="false">Pending</button>
         </div>
       </div>
-      <div class="tf"><label>Sort items</label>
+      <div class="tf rs-grid-only"><label>Sort items</label>
         <div class="seg" id="rsSort" role="group" aria-label="Sort items">
           <button type="button" data-s="pend" aria-pressed="true">Pending · high → low</button>
           <button type="button" data-s="qty" aria-pressed="false">MR qty · high → low</button>
@@ -833,7 +852,7 @@ td .tag.bad { background: rgba(236,106,92,.14); color: var(--red); } td .tag.ex 
     sort: { key: 'sent', dir: -1 },
     open: null, live: false, names: {},
     view: 'proj', mr: null, mrMonth: 'All', mrGroup: 'All', mrQ: '', mrShow: 'pending', mrSort: 'pend:-1', mrOpen: null, mrAll: false,
-    trDay: null, trMonth: 'All', trWh: 'All', trGroup: 'All', trQ: '', trSort: 'tot', rsMonth: null, rsGroup: 'All', rsQ: '', rsShow: 'both', rsSort: 'pend', rsDay: null, rsZoom: 1,
+    trDay: null, trMonth: 'All', trWh: 'All', trGroup: 'All', trQ: '', trSort: 'tot', rsMonth: null, rsGroup: 'All', rsQ: '', rsShow: 'both', rsSort: 'pend', rsMode: 'grid', rsLoc: 'All', rsXloc: false, rsDay: null, rsZoom: 1,
   };
 
   /* ---------------- model ---------------- */
@@ -1097,7 +1116,7 @@ td .tag.bad { background: rgba(236,106,92,.14); color: var(--red); } td .tag.ex 
     if (typeof s === 'number' && s > 20000 && s < 80000) { const p = XLSX.SSF.parse_date_code(s); return p ? `${p.y}-${String(p.m).padStart(2, '0')}-${String(p.d).padStart(2, '0')}` : null; }
     const str = String(s).trim(); let m = str.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
     const iso = (y, mo, d) => (mo >= 1 && mo <= 12 && d >= 1 && d <= 31) ? `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}` : null;
-    if (m) return iso(+m[1], +m[2], +m[3]);
+    if (m) { let y = +m[1], mo = +m[2], d = +m[3]; if (mk && +mk.slice(5, 7) !== mo && +mk.slice(5, 7) === d && mo <= 31) { const x = mo; mo = d; d = x; } return iso(y, mo, d); }
     m = str.match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})/); if (!m) return null;
     const y = +(m[3].length === 2 ? '20' + m[3] : m[3]); let a = +m[1], b = +m[2];
     let d = a, mo = b;                               // Indian order: day first
@@ -1116,6 +1135,7 @@ td .tag.bad { background: rgba(236,106,92,.14); color: var(--red); } td .tag.ex 
       const item = String(r[c.item] || '').trim(), no = String(r[c.no] || '').trim(); if (!item || !no || ignored(item)) return;
       const g = c.g >= 0 ? String(r[c.g] || '').trim() : ''; if (MR_SKIP.test(g)) return;
       let mk = null; const mo = c.mon >= 0 ? monthOf(r[c.mon]) : null; if (mo) mk = `${mo[1]}-${String(mo[0]).padStart(2, '0')}`;
+      if (!mk) { const mn = no.match(/MR-(\d{2})-(\d{2})-/i); if (mn && +mn[2] >= 1 && +mn[2] <= 12) mk = `20${mn[1]}-${mn[2]}`; }   // month from the MR number when the Month cell is empty
       const d = c.date >= 0 ? mrDate(r[c.date], mk) : null; if (!mk && d) mk = d.slice(0, 7);
       rows.push([g || '—', item, no, num(r[c.qty]), d, c.del >= 0 ? num(r[c.del]) : 0, c.ex >= 0 ? num(r[c.ex]) : 0, num(r[c.pend]), mk, c.loc >= 0 ? String(r[c.loc] || '').trim() : '']);
     });
@@ -1370,8 +1390,20 @@ td .tag.bad { background: rgba(236,106,92,.14); color: var(--red); } td .tag.ex 
   /* ---------------- MR raised (item × MR date) ---------------- */
   const RS_FROM = '2026-08';   // MR Raised: only MRs from August 2026 onwards
   const rsMonthOf = r => r[8] || (r[4] ? r[4].slice(0, 7) : '');
+  const locOf = r => /kundli/i.test(r[9] || '') ? 'Kundli' : 'Indore';
+  function fifoPairs() {
+    const rows = ((S.mr && S.mr.rows) || []).filter(r => r[4]);
+    const by = new Map(); rows.forEach(r => { const k = norm(r[1]) + (S.rsXloc ? '' : '|' + locOf(r)); if (!by.has(k)) by.set(k, []); by.get(k).push(r); });
+    const out = [];
+    for (const L of by.values()) for (const b of L) { if (!(b[5] > 0) || rsMonthOf(b) < RS_FROM) continue;
+      for (const a of L) if (a[4] < b[4] && a[7] > 0) out.push({ item: b[1], group: b[0], a, b, days: Math.round((new Date(b[4]) - new Date(a[4])) / 864e5) }); }
+    const q = S.rsQ.trim().toLowerCase();
+    return out.filter(p => (S.rsLoc === 'All' || locOf(p.a) === S.rsLoc || locOf(p.b) === S.rsLoc) && (S.rsGroup === 'All' || p.group === S.rsGroup)
+      && (S.rsMonth === 'All' || S.rsMonth == null || rsMonthOf(p.b) === S.rsMonth) && (!q || p.item.toLowerCase().includes(q) || p.a[2].toLowerCase().includes(q) || p.b[2].toLowerCase().includes(q)))
+      .sort((x, y) => x.item.localeCompare(y.item) || y.b[4].localeCompare(x.b[4]) || x.a[4].localeCompare(y.a[4]));
+  }
   function renderRaised() {
-    const R = ((S.mr && S.mr.rows) || []).filter(r => (r[4] || r[8]) && rsMonthOf(r) >= RS_FROM);
+    const R = ((S.mr && S.mr.rows) || []).filter(r => (r[4] || r[8]) && rsMonthOf(r) >= RS_FROM && (S.rsLoc === 'All' || locOf(r) === S.rsLoc));
     const mq = new Map(); R.forEach(r => { const k = r[8] || r[4].slice(0, 7); mq.set(k, (mq.get(k) || 0) + r[3]); });
     const months = [...mq.keys()].sort().reverse();
     if (S.rsMonth == null || (S.rsMonth !== 'All' && !mq.has(S.rsMonth))) S.rsMonth = months[0] || 'All';
@@ -1399,6 +1431,22 @@ td .tag.bad { background: rgba(236,106,92,.14); color: var(--red); } td .tag.ex 
       ...(S.rsDay ? [] : [st(fmt.int(days.length), null, 'MR dates'), sep()]), st(fmt.kg(tp), null, 'kg still pending'), sep(), st(fmt.int(nOpen), null, 'MR lines open'), sep(), st(fmt.int(new Set(view.map(r => r[1])).size), null, 'items')] : []));
     const head = $('#rsHead'), body = $('#rsBody');
     const th = (txt, cls) => { const h = el('th', cls); h.append(el('span', null, txt)); return h; };
+    $$('#rsMode button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.m === S.rsMode)));
+    $$('#rsLoc button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.l === S.rsLoc)));
+    document.body.classList.toggle('rs-fifo', S.rsMode === 'fifo'); $('#rsXlocWrap').hidden = S.rsMode !== 'fifo'; $('#rsXloc').checked = S.rsXloc;
+    const fp = fifoPairs(); $('#rsFifoN').textContent = fp.length ? fp.length : '✓';
+    if (S.rsMode === 'fifo') {
+      $('#rsIdx').textContent = 'MR raised · FIFO check'; $('#rsH').textContent = 'Newer MR delivered while an older MR was still open';
+      $('#rsNote').textContent = 'A FIFO break is when an MR was delivered (fully or partly) while an older MR for the same item' + (S.rsXloc ? '' : ' and the same location') + ' still had quantity pending. Older MRs from any month are checked; the newer MR follows the month filter.';
+      const hr = el('tr'); hr.append(th('Item', 'first'), th('Older MR still open'), th('Raised'), th('Pending', 'n'), th('Newer MR delivered first'), th('Raised'), th('Delivered', 'n'), th('Days older', 'n')); head.replaceChildren(hr);
+      if (!fp.length) { const tr = el('tr'); const td = el('td', 'fifo-ok', '✓ FIFO followed: no newer MR was delivered while an older MR' + (S.rsXloc ? ' of the same item' : ' of the same item and location') + ' was still open.'); td.colSpan = 8; tr.append(td); body.replaceChildren(tr); $('#rsFoot').textContent = ''; return; }
+      const loc = r => (S.rsXloc || S.rsLoc === 'All') ? ' · ' + locOf(r) : '';
+      body.replaceChildren(...fp.map(p => { const tr = el('tr', 'click'); tr.dataset.item = p.item; tr.tabIndex = 0;
+        tr.append(el('td', 'item', p.item), el('td', 'b', p.a[2] + loc(p.a)), el('td', 'fn', fmt.date(p.a[4])), el('td', 'n fo', fmt.kg(p.a[7])), el('td', 'b', p.b[2] + loc(p.b)), el('td', 'fn', fmt.date(p.b[4])), el('td', 'n ff', fmt.kg(p.b[5])), el('td', 'n m', fmt.int(p.days))); return tr; }));
+      $('#rsFoot').textContent = `${fp.length} FIFO break${fp.length === 1 ? '' : 's'} · ${new Set(fp.map(p => p.item)).size} item(s)`;
+      return;
+    }
+    $('#rsIdx').textContent = 'MR raised · Item × MR date';
     if (!R.length) { head.replaceChildren(); body.replaceChildren(emptyRow(3, 'The “MR” sheet could not be read yet. Press Refresh.')); $('#rsFoot').textContent = ''; return; }
     if (!view.length) { head.replaceChildren(); body.replaceChildren(emptyRow(3, 'No MRs for these filters.')); $('#rsFoot').textContent = ''; return; }
     const by = new Map(); view.forEach(r => { if (!by.has(r[1])) by.set(r[1], { item: r[1], group: r[0], q: 0, p: 0, d: new Map(), rows: [] }); const o = by.get(r[1]); o.q += r[3]; o.p += Math.max(r[7], 0); o.rows.push(r);
@@ -1436,6 +1484,11 @@ td .tag.bad { background: rgba(236,106,92,.14); color: var(--red); } td .tag.ex 
   function rsStepZoom(dir) { const z = S.rsZoom || 1; let i = ZOOMS.findIndex(v => v >= z - 0.001); if (i < 0) i = ZOOMS.length - 1; if (ZOOMS[i] > z + 0.001 && dir < 0) i--; else i += dir; S.rsZoom = ZOOMS[Math.max(0, Math.min(ZOOMS.length - 1, i))]; rsApplyZoom(); }
   function rsFitZoom() { const tb = $('#rsTable'), box = $('#rsSec .scroll'); tb.style.zoom = 1; S.rsZoom = Math.max(0.45, Math.min(1, Math.floor((box.clientWidth - 2) / tb.scrollWidth * 100) / 100)); rsApplyZoom(); }
   function exportRaised() {
+    if (S.rsMode === 'fifo') { if (typeof XLSX === 'undefined') { toast('The Excel tool needs an internet connection.'); return; }
+      const fp = fifoPairs(); if (!fp.length) { toast('No FIFO breaks to download — FIFO is followed.'); return; }
+      const wb = XLSX.utils.book_new(); const ws = XLSX.utils.json_to_sheet(fp.map(p => ({ 'Item': p.item, 'Item group': p.group, 'Older MR still open': p.a[2], 'Older MR location': locOf(p.a), 'Older MR date': p.a[4], 'Pending (kg)': Math.round(p.a[7]), 'Newer MR delivered first': p.b[2], 'Newer MR location': locOf(p.b), 'Newer MR date': p.b[4], 'Delivered (kg)': Math.round(p.b[5]), 'Days older': p.days })));
+      ws['!cols'] = [60, 16, 20, 12, 12, 12, 22, 12, 12, 13, 10].map(w => ({ wch: w })); XLSX.utils.book_append_sheet(wb, ws, 'FIFO breaks');
+      try { XLSX.writeFile(wb, 'MR_FIFO_breaks.xlsx'); toast('Excel downloaded: MR_FIFO_breaks.xlsx'); } catch (err) { toast('Could not create the Excel file: ' + err.message); } return; }
     if (typeof XLSX === 'undefined') { toast('The Excel tool needs an internet connection. Check it and press Refresh.'); return; }
     const q = S.rsQ.trim().toLowerCase(); const dkey = r => r[4] || (r[8] + '-01');
     const sel = ((S.mr && S.mr.rows) || []).filter(r => (r[4] || r[8]) && rsMonthOf(r) >= RS_FROM && (S.rsMonth === 'All' || (r[8] || r[4].slice(0, 7)) === S.rsMonth) && (S.rsGroup === 'All' || r[0] === S.rsGroup) && (!q || r[1].toLowerCase().includes(q)) && (!S.rsDay || dkey(r) === S.rsDay));
@@ -2232,6 +2285,9 @@ td .tag.bad { background: rgba(236,106,92,.14); color: var(--red); } td .tag.ex 
   $('#shareMenu').addEventListener('click', e => { const b = e.target.closest('button[data-a]'); if (b) doShare(b.dataset.a); });
   document.addEventListener('click', e => { if (!e.target.closest('#shareWrap')) { $('#shareMenu').hidden = true; $('#btnShare').setAttribute('aria-expanded', 'false'); } });
   document.addEventListener('keydown', e => { if (e.key === 'Escape') $('#shareMenu').hidden = true; });
+  $('#rsMode').addEventListener('click', e => { const b = e.target.closest('button[data-m]'); if (b) { S.rsMode = b.dataset.m; S.rsDay = null; renderRaised(); } });
+  $('#rsLoc').addEventListener('click', e => { const b = e.target.closest('button[data-l]'); if (b) { S.rsLoc = b.dataset.l; renderRaised(); } });
+  $('#rsXloc').addEventListener('change', e => { S.rsXloc = e.target.checked; renderRaised(); });
   $('#rsMonths').addEventListener('click', e => { const b = e.target.closest('button[data-m]'); if (b) { S.rsMonth = b.dataset.m; S.rsDay = null; renderRaised(); } });
   $('#rsGroups').addEventListener('click', e => { const b = e.target.closest('button[data-g]'); if (b) { S.rsGroup = b.dataset.g; renderRaised(); } });
   $('#rsShow').addEventListener('click', e => { const b = e.target.closest('button[data-s]'); if (b) { S.rsShow = b.dataset.s; renderRaised(); } });
@@ -2242,7 +2298,7 @@ td .tag.bad { background: rgba(236,106,92,.14); color: var(--red); } td .tag.ex 
   $('#rsBody').addEventListener('click', rsPick);
   $('#rsBody').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); rsPick(e); } });
   $('#rsHead').addEventListener('click', e => { const s = e.target.closest('th[data-s]'); if (s) { S.rsSort = s.dataset.s; renderRaised(); return; } const h = e.target.closest('th[data-d]'); if (h) { S.rsDay = h.dataset.d; renderRaised(); } });
-  $('#rsReset').addEventListener('click', () => { S.rsMonth = null; S.rsGroup = 'All'; S.rsQ = ''; S.rsShow = 'both'; S.rsSort = 'pend'; S.rsDay = null; $('#rsSearch').value = ''; renderRaised(); });
+  $('#rsReset').addEventListener('click', () => { S.rsLoc = 'All'; S.rsXloc = false; S.rsMonth = null; S.rsGroup = 'All'; S.rsQ = ''; S.rsShow = 'both'; S.rsSort = 'pend'; S.rsDay = null; $('#rsSearch').value = ''; renderRaised(); });
   $('#rsZoomIn').addEventListener('click', () => rsStepZoom(1)); $('#rsZoomOut').addEventListener('click', () => rsStepZoom(-1)); $('#rsZoomFit').addEventListener('click', rsFitZoom);
   try { S.rsZoom = +localStorage.getItem('rpc_rsZoom') || 1; } catch (_) { S.rsZoom = 1; }
   rsApplyZoom();
